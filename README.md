@@ -1,4 +1,4 @@
-# Margi for SPeed
+# Margin for SPeed
 
 Jogo de celular em pixel art 3D: você acelera pela **Marginal Pinheiros**, em São Paulo, costurando o trânsito, do Cebolão ao SP Market, sem parar (a pista dá a volta).
 

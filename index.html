@@ -1,5 +1,5 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Margi for SPeed"><meta name="description" content="Corra pela Marginal Pinheiros desviando do trânsito de São Paulo."></head><body>
-<title>Margi for SPeed</title>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Margin for SPeed"><meta name="description" content="Corra pela Marginal Pinheiros desviando do trânsito de São Paulo."></head><body>
+<title>Margin for SPeed</title>
 <meta name="theme-color" content="#0E0B1A">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -280,10 +280,10 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--neon-azul);
   #tvMolde { position: fixed; inset: 0; pointer-events: none; z-index: 2147483000; border-radius: 30px;
     box-shadow: 0 0 0 80px #09090b, inset 0 0 0 3px rgba(9, 9, 11, 0.9), inset 0 0 26px 4px rgba(0, 0, 0, 0.42); }
 
-/* ===== menu Margi for SPeed ===== */
+/* ===== menu Margin for SPeed ===== */
 #menu.tela { background: linear-gradient(180deg, rgba(10, 10, 14, 0.78) 0%, rgba(10, 10, 14, 0.2) 30%, rgba(10, 10, 14, 0) 50%, rgba(10, 10, 14, 0.55) 72%, rgba(10, 10, 14, 0.94) 100%); padding-block: 7vh 4vh; }
 .logo.logo-mfs { transform: none; line-height: 1; gap: 0; position: relative; }
-.logo-margi { font-family: var(--f-display); font-weight: 800; font-style: italic; font-size: min(26vw, 7.4rem); line-height: 0.8; letter-spacing: -0.015em; transform: skewX(-10deg);
+.logo-margi { font-family: var(--f-display); font-weight: 800; font-style: italic; font-size: min(21vw, 6.4rem); line-height: 0.8; letter-spacing: -0.015em; transform: skewX(-10deg);
   background: linear-gradient(180deg, #ffffff 0%, #ffffff 44%, #aab3c0 50%, #f1f3f6 66%, #7d8794 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
   filter: drop-shadow(4px 3px 0 #FF3FA4) drop-shadow(-2px 0 0 #2FD3FF) drop-shadow(0 8px 16px rgba(0, 0, 0, 0.55)); padding: 0 0.08em; }
 .logo-linha2 { display: flex; align-items: center; gap: 0.35em; transform: skewX(-10deg); margin-top: 0.15em; }
@@ -308,7 +308,11 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--neon-azul);
 .bt-menu span { display: flex; flex-direction: column; min-width: 0; font-family: var(--f-display); font-weight: 800; font-size: 1.05rem; text-transform: uppercase; letter-spacing: 0.03em; line-height: 1.05; }
 .bt-menu b { font-family: 'Pixelify Sans', 'Courier New', monospace; font-weight: 500; font-size: 0.75rem; text-transform: none; letter-spacing: 0.02em; color: #F4C64E; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bt-menu:active { transform: scale(0.97); background: rgba(60, 52, 24, 0.8); }
-@media (max-height: 700px) { .logo-margi { font-size: min(20vw, 5.2rem); } .logo-speed { font-size: min(12vw, 3.2rem); } }
+@media (max-height: 700px) { .logo-margi { font-size: min(17vw, 4.6rem); } .logo-speed { font-size: min(12vw, 3.2rem); } }
+
+#menu .linha-nome { display: flex; align-items: center; gap: 8px; font: 700 12px 'Pixelify Sans', 'Courier New', monospace; letter-spacing: 0.1em; text-transform: uppercase; color: #C9C6BE; }
+#menu .linha-nome input { width: 150px; padding: 6px 10px; border: 0; font: 700 16px 'Pixelify Sans', 'Courier New', monospace; color: #F4C64E; background: rgba(16, 16, 20, 0.6); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.18);
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px); }
 </style>
 
 <div id="app">
@@ -357,10 +361,11 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--neon-azul);
 
   <section id="menu" class="tela" aria-label="Menu">
     <div class="bloco">
-      <h1 class="logo logo-mfs" aria-label="Margi for SPeed"><span class="logo-margi">MARGI</span><span class="logo-linha2"><span class="logo-for">for</span><span class="logo-speed"><span class="logo-sp">SP</span>EED</span></span></h1>
+      <h1 class="logo logo-mfs" aria-label="Margin for SPeed"><span class="logo-margi">MARGIN</span><span class="logo-linha2"><span class="logo-for">for</span><span class="logo-speed"><span class="logo-sp">SP</span>EED</span></span></h1>
       <p id="slogan" class="slogan">acelera · costura · não para</p>
     </div>
     <div class="bloco">
+      <label id="linhaNome" class="linha-nome" hidden>Piloto <input id="nomePiloto" maxlength="14" autocomplete="off" enterkeyhint="done"></label>
       <div class="recorde-box"><span class="rot">Recorde</span><span id="menuRecorde" class="num">0</span></div>
       <div class="modo modo-jogo" role="radiogroup" aria-label="Modo de jogo">
         <button id="jogoNormal" class="modo-op" type="button" role="radio" aria-checked="true">Normal</button>
@@ -790,7 +795,7 @@ function pecaNova(P, t) {
   if (P.resto === null) P.resto = pc.len;
   let feito;
   const spAqui = P.s - P.sPlano, longePonte = !PLANO.pontes.some((b) => b.s > spAqui - 400 && b.s < spAqui + (b.estaiada ? 3200 : 2200));
-  if (t >= 6 && P.s >= P.proxEspecial && P.resto >= 1400) feito = especialNaReta(P, hw, P.resto - 100);
+  if (P.s >= P.proxEspecial && P.resto >= 1400) feito = especialNaReta(P, hw, P.resto - 100);
   else if (P.resto >= 2700 && P.s >= P.proxCurva && longePonte) {
     // curva leve em S: vira um pouco, segue, desvira (não muda a direção da Marginal)
     const { rng } = P, s0 = P.s, d = (6 + rng() * 6) * DEG, R = 2000 + rng() * 1400, lado = rng() < 0.5 ? -1 : 1;
@@ -7551,6 +7556,22 @@ void main() {
         desenharObjeto(ms.obj, x, 0, z, -q.th, 0, 0, 1, ap.cor3, false);
         sombra(x, z, -q.th, ms.L, ms.W);
       }
+      // jogadores online (fantasmas): carro esportivo na cor deles + posição na tela pro nome
+      P3.telaFantasma = {};
+      for (const f of (P3.fantasmas || [])) {
+        if (f.s < cam.s - 400 || f.s > cam.s + VER) continue;
+        const q = P3.baseP({}, f.s), ms = malhaDe('corrida', () => P3.corrida());
+        const x = q.x + Math.cos(q.th) * f.lat, z = q.y + Math.sin(q.th) * f.lat, yaw = -(q.th + (f.ps || 0));
+        desenharObjeto(ms.obj, x, 0, z, yaw, 0, 0, 74 / ms.L, f.cor3, !!f.freio);
+        sombra(x, z, yaw, 74, ms.W * 74 / ms.L);
+        const X = x - cm.pos[0], Y = 46 - cm.pos[1], Z = z - cm.pos[2], m = mVP;
+        const cw = m[3] * X + m[7] * Y + m[11] * Z + m[15];
+        if (cw > 1) {
+          const cx = (m[0] * X + m[4] * Y + m[8] * Z + m[12]) / cw, cy = (m[1] * X + m[5] * Y + m[9] * Z + m[13]) / cw;
+          const cvR = tela.getBoundingClientRect(), hudR = (document.getElementById('hud') || tela).getBoundingClientRect();
+          if (Math.abs(cx) < 1.1 && Math.abs(cy) < 1.1) P3.telaFantasma[f.id] = [cvR.left - hudR.left + (cx * 0.5 + 0.5) * cvR.width, cvR.top - hudR.top + (0.5 - cy * 0.5) * cvR.height];
+        }
+      }
       // trânsito da expressa
       for (const tv of trafego.lista) {
         if (tv.lat === null || tv.s < cam.s - 300 || tv.s > cam.s + VER) continue;
@@ -8987,6 +9008,111 @@ void main() {
   let cameraModo = store.get('drift_camera', '3d') === '2d' ? '2d' : '3d', G = null;
   let nCheg = 0, lugarAtual = 0, chegou = false, fimChegada = 0, trafego = novoTrafego(), causaBatida = null, estat = { raspoes: 0, vMax: 0, chegadaT: 0 };
   let ultBuzina = -9;
+  // ---- ONLINE (Supabase Realtime): quem está jogando aparece pros outros como carro "fantasma" com o nome em cima ----
+  // Cada celular manda ~4x por segundo onde está na volta (posição no plano, faixa, velocidade); os outros preveem o
+  // movimento entre uma mensagem e outra, então o carro anda liso. Não bate (o trânsito de cada um é diferente).
+  const ONLINE_URL = '', ONLINE_CHAVE = '';
+  const ONLINE_LIGAVEL = (ONLINE_URL.indexOf('supabase.co') > 0 && /github\.io$|pages\.dev$|netlify\.app$|vercel\.app$|^localhost$/.test(location.hostname)) || !!window.__onlineTeste;
+  const online = { ok: false, qtd: 1, outros: new Map(), enviaT: 0, canal: null, id: null, nomesEl: null, contaEl: null, tags: new Map() };
+  try { online.id = sessionStorage.getItem('margin_id') || (Math.random().toString(36).slice(2, 10)); sessionStorage.setItem('margin_id', online.id); } catch (e) { online.id = Math.random().toString(36).slice(2, 10); }
+  const nomePiloto = () => { const n = (store.get('margin_nome', '') || '').trim(); return n || 'Piloto ' + online.id.slice(0, 3).toUpperCase(); };
+  function receberOnline(m) {
+    if (!m || m.i === online.id) return;
+    let g = online.outros.get(m.i);
+    if (!g) { g = { sp: m.sp, ln: m.ln, ps: m.ps || 0 }; online.outros.set(m.i, g); }
+    Object.assign(g, { nome: String(m.n || 'Piloto').slice(0, 14), cor: /^#[0-9a-fA-F]{6}$/.test(m.c) ? m.c : '#D3202A', alvoSp: m.sp, alvoLn: m.ln, v: m.v || 0, alvoPs: m.ps || 0, vt: m.vt || 0, f: !!m.f, t: performance.now() });
+    g.cor3 = P3.cor(g.cor).map((x) => x / 255);
+  }
+  function iniciarOnline() {
+    if (!ONLINE_LIGAVEL || online.canal) return;
+    if (window.__onlineTeste) {   // teste local: duas abas conversando pelo próprio navegador
+      const bc = new BroadcastChannel('margin_teste');
+      bc.onmessage = (e) => receberOnline(e.data);
+      online.canal = { enviar: (p) => bc.postMessage(p) }; online.ok = true; online.qtd = 1;
+      return;
+    }
+    const sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';
+    sc.onload = () => {
+      try {
+        const sb = window.supabase.createClient(ONLINE_URL, ONLINE_CHAVE, { realtime: { params: { eventsPerSecond: 12 } } });
+        const ch = sb.channel('marginal', { config: { broadcast: { self: false, ack: false }, presence: { key: online.id } } });
+        ch.on('broadcast', { event: 'pos' }, (msg) => receberOnline(msg.payload));
+        ch.on('presence', { event: 'sync' }, () => { online.qtd = Math.max(1, Object.keys(ch.presenceState()).length); });
+        ch.on('presence', { event: 'leave' }, (ev) => { online.outros.delete(ev.key); });
+        ch.subscribe((st) => { if (st === 'SUBSCRIBED') { online.ok = true; ch.track({ n: nomePiloto() }); } else if (st === 'CLOSED' || st === 'CHANNEL_ERROR') online.ok = false; });
+        online.canal = { enviar: (p) => ch.send({ type: 'broadcast', event: 'pos', payload: p }) };
+      } catch (e) { online.ok = false; }
+    };
+    document.head.appendChild(sc);
+  }
+  function passoOnline(h, mc) {
+    if (!ONLINE_LIGAVEL) return;
+    if (!online.contaEl) {
+      const st = document.createElement('style');
+      st.textContent = `#onlineConta { position: absolute; left: 12px; top: 98px; z-index: 6; pointer-events: none; padding: 3px 9px; font: 700 11px 'Pixelify Sans', 'Courier New', monospace; color: #E9E6DE; background: rgba(16,16,20,0.55); text-shadow: 1px 1px 0 #000;
+          clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px); }
+        #onlineConta i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #3BE36B; box-shadow: 0 0 6px #3BE36B; margin-right: 5px; }
+        #onlineConta.off i { background: #777; box-shadow: none; }
+        #onlineNomes { position: absolute; inset: 0; pointer-events: none; z-index: 4; overflow: hidden; }
+        #onlineNomes span { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; padding: 2px 7px; font: 700 11px 'Pixelify Sans', 'Courier New', monospace; color: #fff; text-shadow: 1px 1px 0 #000;
+          background: rgba(16,16,20,0.6); border-bottom: 2px solid var(--c, #FF4A55); }`;
+      document.head.appendChild(st);
+      const hud = $('hud') || document.body;
+      online.contaEl = document.createElement('div'); online.contaEl.id = 'onlineConta'; hud.appendChild(online.contaEl);
+      online.nomesEl = document.createElement('div'); online.nomesEl.id = 'onlineNomes'; hud.appendChild(online.nomesEl);
+    }
+    const agora = performance.now();
+    const qtd = online.ok ? Math.max(online.qtd, online.outros.size + 1) : 0;
+    online.contaEl.className = online.ok ? '' : 'off';
+    online.contaEl.innerHTML = '<i></i>' + (online.ok ? qtd + ' online' : 'conectando…');
+    // manda a minha posição (4x/s), relativa à volta: todo mundo tem a mesma pista
+    const ini = P3.iniDe ? P3.iniDe(mc.s) : P.sPlano || 0, p = P.pts[car.idx] || P.pts[0];
+    if (online.ok && online.canal && agora - online.enviaT > 250 && estado === 'jogando') {
+      online.enviaT = agora;
+      const cc = garagem.carros[garagem.atual] || {};
+      try { online.canal.enviar({ i: online.id, n: nomePiloto(), c: cc.cor || '#E8E8E8', sp: Math.round(mc.s - ini), ln: Math.round(mc.lat / p.w * 1000) / 1000, v: Math.round(car.v || 0), ps: Math.round((car.psi || 0) * 1000) / 1000, vt: (P.voltas || []).length, f: pedal.freio ? 1 : 0 }); } catch (e) {}
+    }
+    // os outros: prevê o movimento e corrige devagar (sem pulo)
+    const F = [];
+    for (const [id, g] of online.outros) {
+      if (agora - g.t > 4500) { online.outros.delete(id); continue; }
+      const dtRec = (agora - g.t) / 1000, prev = g.alvoSp + g.v * Math.min(dtRec, 1.5);
+      g.sp += g.v * h; g.sp += (prev - g.sp) * Math.min(1, 4 * h);   // anda na velocidade dele e corrige o erro aos poucos
+      if (Math.abs(prev - g.sp) > 1500) g.sp = prev;
+      g.ln += (g.alvoLn - g.ln) * Math.min(1, 6 * h); g.ps += (g.alvoPs - g.ps) * Math.min(1, 8 * h);
+      // a volta mais perto de mim onde esse ponto existe
+      let s = null, dMin = Infinity;
+      for (const v0 of (P.voltas && P.voltas.length ? P.voltas : [P.sPlano || 0])) { const c = v0 + g.sp; if (c < P.s - 60 && Math.abs(c - mc.s) < dMin) { dMin = Math.abs(c - mc.s); s = c; } }
+      if (s === null) continue;
+      const q = P.pts[Math.min(P.pts.length - 1, idxEm(P, s))];
+      F.push({ id, s, lat: g.ln * q.w, ps: g.ps, cor3: g.cor3, nome: g.nome, cor: g.cor, freio: g.f });
+    }
+    P3.fantasmas = F;
+    // nomes em cima dos carros (posição na tela vem do render)
+    const vistos = new Set();
+    for (const f of F) {
+      vistos.add(f.id);
+      let tg = online.tags.get(f.id);
+      if (!tg) { tg = document.createElement('span'); online.nomesEl.appendChild(tg); online.tags.set(f.id, tg); }
+      const t = P3.telaFantasma && P3.telaFantasma[f.id];
+      if (!t) { tg.hidden = true; continue; }
+      tg.hidden = false; tg.textContent = f.nome; tg.style.setProperty('--c', f.cor);
+      tg.style.left = t[0].toFixed(1) + 'px'; tg.style.top = t[1].toFixed(1) + 'px';
+    }
+    for (const [id, tg] of online.tags) if (!vistos.has(id)) { tg.remove(); online.tags.delete(id); }
+  }
+  if (ONLINE_LIGAVEL) {
+    iniciarOnline();
+    const campo = $('nomePiloto'), linha = $('linhaNome');
+    if (campo && linha) {
+      linha.hidden = false; campo.value = store.get('margin_nome', '') || '';
+      campo.placeholder = nomePiloto();
+      campo.addEventListener('input', () => store.set('margin_nome', campo.value.replace(/[<>]/g, '').slice(0, 14)));
+      for (const ev of ['pointerdown', 'touchstart', 'mousedown', 'click']) campo.addEventListener(ev, (e) => e.stopPropagation());
+    }
+  }
+
   // ---- racha: placar, luzes, vácuo e resultado ----
   let rachaEl = null, luzAnt = 9, vacuoAvisado = false;
   function placarRacha(h, mc) {
@@ -9051,7 +9177,7 @@ void main() {
   let fumaca = [], faiscas = [], marcas = [], popups = [], transito = [], linhas = [], rodaAnt = null, dicaAtual = null, setasMostradas = '';
 
   function reiniciar() {
-    const seed = ((Date.now() & 0xffffffff) ^ Math.floor(Math.random() * 1e9)) >>> 0;
+    const seed = 20261203;   // pista igual pra todo mundo (online)
     P = novaPista(cfg, mulberry32(seed));
     car = novoCarro();
     medidasJogador3D();
@@ -9482,6 +9608,7 @@ void main() {
     for (const vei of trafego.lista) if (vei.buzina && !vei.buzinou) { vei.buzinou = true; popup('BIIIII!', 'azul'); som.buzina(vei.tipo); }
     for (const vei of trafego.lista) if (vei.respondeT > 0 && (vei.respondeT -= h) <= 0) som.buzina('moto');   // o corredor buzina de volta: topou
     placarRacha(h, mc0);
+    passoOnline(h, mc0);
     let lado = 0, seg = false;
     if (modo === 'pedais') {
       // velocidade na sua mão: solto anda devagarinho, acelerando corre, freando para
