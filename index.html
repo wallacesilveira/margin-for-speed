@@ -3488,7 +3488,7 @@ function colideTrafego(TR, mc, agora) {
     P3.MAT = {
       liso: 0, asfalto: 1, grama: 2, agua: 3, vidroPredio: 4, concreto: 5, luz: 6, pintura: 7, vidroCarro: 8,
       lanterna: 9, farol: 10, textura: 11, texturaLuz: 12, folha: 13, brita: 14, cromo: 15, sombra: 16, fumaca: 17,
-      janelas: 18, ciclovia: 19, telha: 20, faisca: 21, pneu: 22, marca: 23, poste: 24, obra: 25, local: 26, pichado: 27, fotoCarro: 28, estaiada: 29, estai: 30, ledRoda: 31, janelaRoda: 32, favela: 33
+      janelas: 18, ciclovia: 19, telha: 20, faisca: 21, pneu: 22, marca: 23, poste: 24, obra: 25, local: 26, pichado: 27, fotoCarro: 28, estaiada: 29, estai: 30, ledRoda: 31, janelaRoda: 32, favela: 33, grade: 34, madeira: 35, lona: 36
     };
 
     // ---------- montador de malhas ----------
@@ -5360,6 +5360,7 @@ function colideTrafego(TR, mc, agora) {
     function portico(m, d) {
       // perto de um viaduto a placa vai pendurada nele (não põe pórtico na frente)
       if (d.sub !== 'SAÍDA' && P3.viadutos().some((v) => Math.abs(d.s - (v.s + 175)) < 700)) return;
+      if (d.sub !== 'SAÍDA' && P3.pasPerto(d.s, -220, 320)) return;
       const L = lugar(d.s, 0), yaw = yawDe(L.th), w = L.w;
       for (const lado of [-1, 1]) {
         const p = lugar(d.s, lado * (w + 24));
@@ -5554,6 +5555,8 @@ function colideTrafego(TR, mc, agora) {
     }
     P3.montarPedaco = montarPedaco;
 
+    // torre de alta tensão que cairia em cima da torre da passarela da estação: não entra
+    const torreBloq = (s) => { const p = P3.pasPerto(s, -95, 95); return !!(p && p.tipo === 'estacao'); };
     function cenario(m, idx, s0, s1) {
       fachadas();   // desenhos da favela entram no atlas logo no começo (garantido, antes das placas da rota)
       const fim = Infinity;   // looping: a pista não acaba
@@ -5574,18 +5577,18 @@ function colideTrafego(TR, mc, agora) {
         if (naFavela(s) || P3.naJockey(s) || P3.zonaMarco(s, lc)) {
           // na favela e no Jockey o canteiro é só mato baixo (deixa ver o morro / o hipódromo)
           if (h1 < 0.8) { const L = lugar(s, lc * (q.w + 30 + h2 * 40)); m.bolha(L.x, 0, L.z, 14 + h2 * 10, 16 + h1 * 14, FOLHAS[ix(k, FOLHAS.length)], MAT.folha, k); }
-        } else if (h1 < 0.7) { const L = lugar(s, lc * (q.w + 44 + h2 * 24)); (h1 < 0.08 ? palmeira : arvore)(m, L.x, L.z, h1 < 0.08 ? 150 : 90 + h2 * 70, k); }
-        if (hs(k, 23) < (naFavela(s) ? 0.5 : 0.12) && !P3.rampaEstaiada(s, 500)) { const L = lugar(s + 30, lr * (q.w + 100 + h2 * 14)); arvore(m, L.x, L.z, 70 + h1 * 50, k + 3); }
-        if (hs(k, 29) < 0.45) { const L = lugar(s + 20, lr * (q.w + 930 + h1 * 50)); arvore(m, L.x, L.z, 110 + h2 * 80, k + 7); }
+        } else if (h1 < 0.7 && !P3.pasPerto(s, -45, 45) && !P3.canteiroOcupado(s)) { const L = lugar(s, lc * (q.w + 44 + h2 * 24)); (h1 < 0.08 ? palmeira : arvore)(m, L.x, L.z, h1 < 0.08 ? 150 : 90 + h2 * 70, k); }
+        if (hs(k, 23) < (naFavela(s) ? 0.5 : 0.12) && !P3.rampaEstaiada(s, 500) && !P3.pasPerto(s + 30, -60, 310)) { const L = lugar(s + 30, lr * (q.w + 100 + h2 * 14)); arvore(m, L.x, L.z, 70 + h1 * 50, k + 3); }
+        if (hs(k, 29) < 0.45 && !P3.pasPerto(s + 20, -70, 70)) { const L = lugar(s + 20, lr * (q.w + 930 + h1 * 50)); arvore(m, L.x, L.z, 110 + h2 * 80, k + 7); }
         if (hs(k, 31) < 0.4) { const L = lugar(s + 10, lr * (q.w + 1400 + h1 * 20)); arvore(m, L.x, L.z, 100 + h2 * 60, k + 5); }
       }
       // torres de alta tensão do outro lado dos trilhos, com os fios
       for (let k = Math.floor(s0 / 900); k * 900 < s1; k++) {
         const s = k * 900; if (s < s0) continue;
-        const q = em(s); if (q.perf === 'p' || q.cen === 'aut' || s > fim + 1500) continue;
+        const q = em(s); if (q.perf === 'p' || q.cen === 'aut' || s > fim + 1500 || torreBloq(s)) continue;
         const lr = ladoRio(q.perf), L = lugar(s, lr * (q.w + 950)), h = torreEnergia(m, L.x, L.z, yawDe(L.th));
         const q2 = em(s + 900);
-        if (q2.perf === q.perf) {
+        if (q2.perf === q.perf && !torreBloq(s + 900)) {
           const L2 = lugar(s + 900, lr * (q2.w + 950));
           for (const dx of [-70, -40, 40, 70]) {
             const rx = Math.cos(L.th), rz = Math.sin(L.th), r2x = Math.cos(L2.th), r2z = Math.sin(L2.th);
@@ -5617,6 +5620,7 @@ function colideTrafego(TR, mc, agora) {
           for (let fila = 0; fila < 3; fila++) {
             const d = dBase + fila * 420 + h1 * 120, L = lugar(s + fila * 70, lado * (q.w + d)), yaw = yawDe(L.th) + (hs(k, fila) - 0.5) * 0.1;
             const kk = k * 3 + fila + sal;
+            if (fila === 0 && !doRio && P3.cidadeOcupada(s + fila * 70, 110)) continue;   // escada de passarela ou acampamento na calçada
             if (tp === 'casas') { casa(m, L.x, L.z, 110 + h3 * 50, 120, 70 + h1 * 30, yaw, kk); if (fila === 0) casa(m, L.x + Math.sin(L.th) * 120, L.z - Math.cos(L.th) * 120, 100, 110, 64, yaw, kk + 1); continue; }
             if (tp === 'galpao') { if (fila < 2) galpao(m, L.x, L.z, 260 + h3 * 120, 170, 120 + h1 * 40, yaw, kk); continue; }
             const alto = tp === 'vidro' ? 600 + h3 * 1100 : tp === 'residencial' ? 420 + h3 * 700 : tp === 'antigo' ? 200 + h3 * 220 : 280 + h3 * 420;
@@ -5636,7 +5640,7 @@ function colideTrafego(TR, mc, agora) {
       // outdoors
       for (let k = Math.ceil((s0 - 400) / 1300); k * 1300 + 400 < s1; k++) {
         const s = k * 1300 + 400; if (s < s0 || hs(k, 5) > 0.6 || s > fim || P3.naJockey(s) || P3.naJockey(s + 600)) continue;
-        { const lc0 = -ladoRio(em(s).perf); if (P3.zonaMarco(s, lc0) || P3.zonaMarco(s + 600, lc0) || P3.zonaBaixa(s, lc0) || naFavela(s)) continue; }
+        { const lc0 = -ladoRio(em(s).perf); if (P3.zonaMarco(s, lc0) || P3.zonaMarco(s + 600, lc0) || P3.zonaBaixa(s, lc0) || naFavela(s) || P3.cidadeOcupada(s, 110)) continue; }
         const q = em(s); if (q.perf === 'p' || q.cen === 'aut') continue;
         const lc = -ladoRio(q.perf);
         outdoor(m, s, lc * (q.w + 350), k);
@@ -5654,6 +5658,8 @@ function colideTrafego(TR, mc, agora) {
         else if (mk.tipo === 'eldorado') eldorado(m, mk);
       }
       for (const v of P3.viadutos()) if (v.s >= s0 && v.s < s1) viaduto(m, v);
+      for (const pa of P3.passarelas()) if (pa.s >= s0 && pa.s < s1) passarela(m, pa);
+      for (const ac of P3.acampamentos()) if (ac.s >= s0 && ac.s < s1) acampamento(m, ac);
       margem(m, s0, s1);
       monotrilho(m, s0, s1);
       // cones e cavaletes da CET na obra
@@ -5719,19 +5725,33 @@ function colideTrafego(TR, mc, agora) {
       const sb = P3.iniRef() + b.s;
       return { sA: sb - 3000, sB: sb + 7000, d: 330, topo: 300 };
     };
-    function viaduto(m, v) {
+    function curvaViaduto(v) {
       const q0 = em(v.s), lr = ladoRio(q0.perf), w = q0.w;
       // curva (Bézier) em coordenadas da pista: f = pra frente, o = pro lado
       const A = { f: -700, o: -lr * v.giro * (w + 1500) }, Cc = { f: 250, o: 0 }, B = { f: 950, o: lr * v.giro * (w + 1600) };
-      const N = 44, pts = [];
+      const N = 44, pts = [], pilares = [];
       for (let i = 0; i <= N; i++) {
         const t = i / N, a = (1 - t) * (1 - t), b = 2 * t * (1 - t), c = t * t;
         const f = a * A.f + b * Cc.f + c * B.f, o = a * A.o + b * Cc.o + c * B.o;
         const Lp = lugar(v.s + f, o); pts.push({ x: Lp.x, z: Lp.z, f, o, w: Lp.w, perf: Lp.perf });
       }
+      // pilar em T (só fora da pista e das faixas), a cada 270 de viaduto
+      let dist = 0, prox = 120;
+      for (let i = 0; i < N; i++) {
+        const p = pts[i], q = pts[i + 1];
+        dist += Math.hypot(q.x - p.x, q.z - p.z) || 1;
+        if (dist < prox) continue;
+        prox += 270;
+        const dd = Math.abs(p.o) - p.w, ladoRioP = Math.sign(p.o) === ladoRio(p.perf);
+        if (ladoRioP ? (dd > 160 && dd < 730) || (dd > 905 && dd < 995) || dd > 1380 : (dd > 22 && dd < 76) || dd > 340) pilares.push([p.x, p.z, i, ladoRioP && dd > 152 && dd < 740 ? -38 : 0]);
+      }
+      return { pts, pilares, N, w };
+    }
+    function viaduto(m, v) {
+      const cv = curvaViaduto(v), pts = cv.pts, N = cv.N, w = cv.w;
       const HT = 360, ESP = 34, LG = 150, PAR = 16;
       const conc = [184, 180, 172], concE = [150, 146, 140];
-      let dist = 0, proxPilar = 120;
+      let dist = 0;
       for (let i = 0; i < N; i++) {
         const p = pts[i], q = pts[i + 1];
         const dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l;
@@ -5748,17 +5768,13 @@ function colideTrafego(TR, mc, agora) {
           m.quadN(d, c, [bi[0], HT + PAR, bi[2]], [ai[0], HT + PAR, ai[2]], [0, 1, 0], [200, 196, 188], MAT.concreto);
         }
         // pilar em T (só fora da pista e das faixas)
-        dist += l;
-        if (dist >= proxPilar) {
-          proxPilar += 270;
-          const dd = Math.abs(p.o) - p.w, ladoRioP = Math.sign(p.o) === ladoRio(p.perf);
-          const ok = ladoRioP ? (dd > 160 && dd < 730) || (dd > 905 && dd < 995) || dd > 1380 : (dd > 22 && dd < 76) || dd > 340;
-          if (ok) {
-            const y0 = ladoRioP && dd > 152 && dd < 740 ? -38 : 0, yaw = Math.atan2(nx, nz);
-            m.caixa(p.x, y0, p.z, 34, HT - ESP - 24 - y0, 34, [176, 172, 164], MAT.pichado, yaw);
-            m.caixa(p.x, HT - ESP - 26, p.z, 34, 26, LG * 0.86, [176, 172, 164], MAT.concreto, yaw);
-          }
+        const pl = cv.pilares.find((x) => x[2] === i);
+        if (pl) {
+          const y0 = pl[3], yaw = Math.atan2(nx, nz);
+          m.caixa(p.x, y0, p.z, 34, HT - ESP - 24 - y0, 34, [176, 172, 164], MAT.pichado, yaw);
+          m.caixa(p.x, HT - ESP - 26, p.z, 34, 26, LG * 0.86, [176, 172, 164], MAT.concreto, yaw);
         }
+        dist += l;
       }
       // carros parados em cima (trânsito no viaduto)
       const CORES = [[232, 232, 228], [180, 184, 190], [40, 40, 46], [190, 40, 44], [40, 70, 150], [236, 196, 40]];
@@ -5792,6 +5808,427 @@ function colideTrafego(TR, mc, agora) {
         m.caixa(L.x, -38, L.z, 30, mt.topo - 32 - 18 + 38, 30, [172, 168, 160], MAT.pichado, yaw);
         m.caixa(L.x, mt.topo - 32 - 18, L.z, 70, 18, 34, [176, 172, 164], MAT.concreto, yaw);
       }
+    }
+    // ===== passarelas de pedestre por cima da Marginal e acampamentos de moradores de rua (como na arte) =====
+    // As posições saem só do PLANO (em "s da volta"), então são as mesmas em todas as voltas e em todo aparelho.
+    let pasBase = null, pasPlano = null;
+    function pontosFixos() {
+      if (pasBase && pasPlano === PLANO) return pasBase;
+      pasPlano = PLANO;
+      const pon = (n) => { const b = PLANO.pontes.find((x) => x.nome === n); return b ? b.s : null; };
+      const tot = PLANO.total, bloq = [], cid = [];
+      // nada perto das pontes, da placa de SAÍDA (700 antes), dos viadutos, das rampas da Estaiada, da travessia do rio e da emenda
+      for (const b of PLANO.pontes) { bloq.push([b.s - 700, b.s + 700]); bloq.push([b.s - 1120, b.s - 280]); }
+      for (const [n, ds] of [['Ponte Eusébio Matoso', 900], ['Ponte Cidade Jardim', 1100], ['Ponte do Morumbi', 1400], ['Ponte João Dias', -1600]]) { const s = pon(n); if (s !== null) bloq.push([s + ds - 1050, s + ds + 1200]); }
+      const est = PLANO.pontes.find((x) => x.estaiada); if (est) bloq.push([est.s - 2000, est.s + 2000]);
+      if (PLANO.rio) bloq.push([PLANO.rio.s0 - 700, PLANO.rio.s1 + 700]);
+      bloq.push([-1e9, 2000]); bloq.push([tot - 2200, 1e9]);
+      // do lado da cidade: Jockey, favela, os marcos (roda-gigante, CENU, Eldorado) e os parques
+      const cj = pon('Ponte Cidade Jardim'); if (cj !== null) cid.push([cj - 1900 - 2200, cj - 1900 + 2200]);
+      const mo = pon('Ponte do Morumbi'), jd = pon('Ponte João Dias');
+      if (mo !== null) cid.push([mo + 1700, (jd !== null ? Math.min(jd - 500, mo + 7000) : mo + 6000) + 500]);
+      const vl = PLANO.areas.find((a) => a.nome === 'Parque Villa-Lobos'); if (vl) { const s = vl.s0 + (vl.s1 - vl.s0) * 0.62; cid.push([s - 2900, s + 2100]); }
+      const be = PLANO.estacoes.find((e) => e.nome === 'Berrini'); if (be) { const s = be.s + 250; cid.push([s - 2900, s + 1100]); }
+      const eu = pon('Ponte Eusébio Matoso'); if (eu !== null) cid.push([eu - 700 - 2900, eu - 700 + 1000]);
+      for (const a of PLANO.areas) if (a.lado === -ladoRio(perfilEm(a.s0))) cid.push([a.s0 - 400, a.s1 + 400]);
+      const bate = (L, a, b) => L.some(([x, y]) => b > x && a < y);
+      const mesmoLado = (a, b) => { const pa = perfilEm(a), pb = perfilEm(b); return pa === pb && pa !== 'p'; };
+      const livre = (sp, a, b) => !bate(bloq, sp + a, sp + b) && !bate(cid, sp + a, sp + b) && mesmoLado(sp + a, sp + b);
+      const mono = mo !== null ? [mo - 3400, mo + 7400] : null;
+      const pas = [];
+      // nas estações da CPTM a passarela atravessa o rio e desce na plataforma (igual às de verdade)
+      for (const e of PLANO.estacoes) {
+        const sp = e.s + 150;
+        if (!livre(sp, -460, 430) || (mono && sp > mono[0] && sp < mono[1])) continue;
+        pas.push({ sp, tipo: 'estacao', nome: e.nome });
+      }
+      // e umas curtas no meio do caminho (da calçada até a ciclovia da beira do rio)
+      for (let sp = 6000; sp < tot - 3000; sp += 8600) {
+        for (const d of [0, 450, -450, 900, -900, 1350, -1350]) {
+          const s2 = sp + d;
+          if (!livre(s2, -460, 430) || pas.some((p) => Math.abs(p.sp - s2) < 3200)) continue;
+          pas.push({ sp: s2, tipo: 'curta' }); break;
+        }
+      }
+      pas.sort((a, b) => a.sp - b.sp);
+      pas.forEach((p, i) => { p.k = i; });
+      // acampamentos: na frente de metade das passarelas, embaixo dos viadutos e soltos na calçada
+      const ac = [];
+      pas.forEach((p, i) => { if (hs(i, 71) < 0.55) ac.push({ sp: p.sp - 200, ext: 135, tipo: 'passarela', k: 300 + i }); });
+      for (const [n, ds, giro] of [['Ponte Eusébio Matoso', 900, 1], ['Ponte Cidade Jardim', 1100, -1], ['Ponte do Morumbi', 1400, 1], ['Ponte João Dias', -1600, -1]]) {
+        const s = pon(n); if (s === null) continue;
+        // onde a curva do viaduto passa em cima do canteiro do lado da cidade (mesma Bézier do viaduto, w ~ 210)
+        const w0 = 210; let f = 0, melhor = 1e9;
+        for (let t = 0; t <= 1; t += 0.004) {
+          const oc = (1 - t) * (1 - t) * giro * (w0 + 1500) - t * t * giro * (w0 + 1600), dd = oc - w0;
+          if (Math.abs(dd - 50) < melhor) { melhor = Math.abs(dd - 50); f = (1 - t) * (1 - t) * -700 + 2 * t * (1 - t) * 250 + t * t * 950; }
+        }
+        const sv = s + ds;
+        if (bate(cid, sv + f - 150, sv + f + 150) || !mesmoLado(sv + f - 150, sv + f + 150)) continue;
+        ac.push({ sp: sv + f, ext: 125, tipo: 'viaduto', giro, sv, k: 400 + ac.length });
+      }
+      for (let sp = 9500; sp < tot - 3000; sp += 10500) {
+        for (const d of [0, 600, -600, 1200]) {
+          const s2 = sp + d;
+          if (!livre(s2, -260, 260) || pas.some((p) => Math.abs(p.sp - s2) < 1100) || ac.some((a) => Math.abs(a.sp - s2) < 2400)) continue;
+          ac.push({ sp: s2, ext: 110 + hs(sp, 5) * 90, tipo: 'canteiro', k: 500 + ac.length }); break;
+        }
+      }
+      pasBase = { pas, ac };
+      return pasBase;
+    }
+    let pasCache = null, pasP = null, pasI = null;
+    function listas() {
+      const V = P.voltas && P.voltas.length ? P.voltas : [P.sPlano || 0];
+      if (pasCache && pasP === P && pasI === V.length) return pasCache;
+      pasP = P; pasI = V.length; pasCache = { pas: [], ac: [] };
+      if (typeof PLANO === 'undefined' || !PLANO) return pasCache;
+      const b = pontosFixos();
+      for (const v0 of V) {
+        for (const p of b.pas) pasCache.pas.push(Object.assign({}, p, { s: v0 + p.sp }));
+        for (const a of b.ac) pasCache.ac.push(Object.assign({}, a, { s: v0 + a.sp, sv: a.sv !== undefined ? v0 + a.sv : undefined }));
+      }
+      return pasCache;
+    }
+    P3.passarelas = () => listas().pas;
+    P3.acampamentos = () => listas().ac;
+    // trecho do lado da cidade ocupado (escada da passarela ou acampamento): aí não entra prédio da 1ª fileira nem outdoor
+    P3.cidadeOcupada = (s, folga) => {
+      const f = folga || 0;
+      for (const p of listas().pas) if (s > p.s - 80 - f && s < p.s + 320 + f) return true;
+      return false;
+    };
+    P3.canteiroOcupado = (s) => { for (const a of listas().ac) if (s > a.s - a.ext - 40 && s < a.s + a.ext + 40) return true; return false; };
+    P3.pasPerto = (s, a, b) => { for (const p of listas().pas) if (s >= p.s + a && s <= p.s + b) return p; return null; };
+
+    const PAS = { TOPO: 276, LAJE: 14, VIGA: 8, LARG: 70, GRADE: 40, RUN: 200, DEG: 20 };
+    const COR_GRADE = [98, 120, 142], COR_CONC = [180, 176, 168], COR_BAIXO = [140, 136, 130];
+    // passarela: frame reto na pista (X = de lado, + pro lado da cidade; f = ao longo)
+    function passarela(m, pa) {
+      const q0 = em(pa.s); if (q0.perf === 'p' || q0.cen === 'aut') return;
+      const lr = ladoRio(q0.perf), lc = -lr, w = q0.w, th = q0.th, L = lugar(pa.s, 0);
+      const fx = Math.sin(th), fz = -Math.cos(th), rx = Math.cos(th) * lc, rz = Math.sin(th) * lc;
+      const Pf = (X, y, f) => [L.x + rx * X + fx * f, y, L.z + rz * X + fz * f];
+      // bloco: as 6 faces (tem que ver de baixo também)
+      const bloco = (X0, X1, f0, f1, y0, y1, cor, mat, semTopo) => {
+        const a = Pf(X0, y0, f0), b = Pf(X1, y0, f0), c = Pf(X1, y0, f1), d = Pf(X0, y0, f1);
+        const a2 = Pf(X0, y1, f0), b2 = Pf(X1, y1, f0), c2 = Pf(X1, y1, f1), d2 = Pf(X0, y1, f1);
+        const esc = escurece(cor, 0.84);
+        m.quad(a, b, b2, a2, cor, mat); m.quad(c, d, d2, c2, cor, mat); m.quad(b, c, c2, b2, esc, mat); m.quad(d, a, a2, d2, esc, mat);
+        if (!semTopo) m.quad(a2, b2, c2, d2, cor, mat);
+        m.quad(d, c, b, a, escurece(cor, 0.7), mat);
+      };
+      const T = PAS.TOPO, H0 = T - PAS.LAJE, HL = PAS.LARG / 2, G = PAS.GRADE;
+      const estacao = pa.tipo === 'estacao';
+      const xC = w + 395;                                   // ponta da cidade (patamar de cima da escada)
+      const xR = estacao ? -(w + 962) : -(w + 26);          // ponta do rio: plataforma da estação ou a ciclovia
+      // ---- laje, viga de baixo e a borda de concreto ----
+      const xR0 = estacao ? xR : -(w + 68);
+      bloco(xR0, xC, -HL, HL, H0, T, COR_CONC, MAT.concreto);
+      bloco(xR0 + 6, xC - 6, -HL * 0.55, HL * 0.55, H0 - PAS.VIGA, H0, COR_BAIXO, MAT.concreto);
+      // ---- guarda-corpo: grade (dá pra ver através), rodapé e corrimão ----
+      const grade = (Xa, Xb, f) => {
+        m.quad(Pf(Xa, T + 5, f), Pf(Xb, T + 5, f), Pf(Xb, T + G, f), Pf(Xa, T + G, f), COR_GRADE, MAT.grade);
+        bloco(Xa, Xb, f - 1.5, f + 1.5, T, T + 5, COR_GRADE, MAT.liso);
+        bloco(Xa, Xb, f - 2, f + 2, T + G, T + G + 3, escurece(COR_GRADE, 1.12), MAT.cromo);
+        for (let X = Xa; X <= Xb + 0.1; X += Math.max(30, (Xb - Xa) / Math.ceil((Xb - Xa) / 64))) bloco(X - 1.5, X + 1.5, f - 1.5, f + 1.5, T, T + G, escurece(COR_GRADE, 0.86), MAT.cromo, true);
+      };
+      grade(xR0, xC, -(HL - 2));
+      grade(estacao ? xR0 : -(w + 26), w + 345, HL - 2);      // do lado das escadas fica aberto onde elas saem
+      // pontas fechadas
+      m.quad(Pf(xC, T + 5, -HL + 2), Pf(xC, T + 5, HL - 2), Pf(xC, T + G, HL - 2), Pf(xC, T + G, -HL + 2), COR_GRADE, MAT.grade);
+      if (!estacao) m.quad(Pf(xR0, T + 5, -HL + 2), Pf(xR0, T + 5, HL - 2), Pf(xR0, T + G, HL - 2), Pf(xR0, T + G, -HL + 2), COR_GRADE, MAT.grade);
+      if (estacao) {
+        // cobertura em arco (as passarelas da CPTM são cobertas) e as luzes embaixo
+        const arco = (t) => [Math.sin(t * Math.PI) * 22, (t - 0.5) * 2 * (HL + 4)];
+        for (let i = 0; i < 4; i++) {
+          const [ya, fa] = arco(i / 4), [yb, fb] = arco((i + 1) / 4);
+          m.quad(Pf(xR0, T + G + 8 + ya, fa), Pf(xC, T + G + 8 + ya, fa), Pf(xC, T + G + 8 + yb, fb), Pf(xR0, T + G + 8 + yb, fb), [150, 162, 172], MAT.cromo);
+        }
+        for (let X = xR0 + 20; X < xC; X += 96) {
+          for (const sf of [-1, 1]) bloco(X - 1.5, X + 1.5, sf * (HL - 2) - 1.5, sf * (HL - 2) + 1.5, T + G, T + G + 9, COR_GRADE, MAT.cromo, true);
+          bloco(X - 5, X + 5, -3, 3, T + G + 4, T + G + 7, [255, 230, 170], MAT.poste);
+        }
+      } else {
+        // postes de luz em cima da passarela
+        for (const X of [-w * 0.55, w * 0.55]) {
+          bloco(X - 1.5, X + 1.5, HL - 6, HL - 3, T, T + 62, [120, 124, 130], MAT.cromo, true);
+          bloco(X - 1.5, X + 1.5, HL - 22, HL - 3, T + 60, T + 63, [120, 124, 130], MAT.cromo);
+          bloco(X - 4, X + 4, HL - 24, HL - 16, T + 55, T + 60, [255, 226, 160], MAT.poste);
+        }
+      }
+      // ---- pilares ----
+      const yRio = (d) => d < 112 ? 0 : d < 146 ? -36 * (d - 112) / 34 : d < 152 ? -38 : d < 740 ? -38 : d < 760 ? -38 + 4 * (d - 740) / 20 : d < 788 ? -34 + 34 * (d - 760) / 28 : 0;
+      const pilar = (X, y0) => {
+        bloco(X - 13, X + 13, -13, 13, y0, H0 - PAS.VIGA - 10, [172, 168, 160], MAT.pichado);
+        bloco(X - 16, X + 16, -HL * 0.8, HL * 0.8, H0 - PAS.VIGA - 12, H0 - PAS.VIGA, [168, 164, 156], MAT.concreto);
+      };
+      pilar(w + 50, 0);                 // canteiro do lado da cidade (entre a expressa e a local)
+      if (estacao) for (const d of [32, 128, 330, 540, 748]) pilar(-(w + d), yRio(d));
+      // ---- escadas em U nas duas pontas ----
+      // lance: degraus de f0 (em cima, y0) até f1 (embaixo, y1), entre Xa e Xb; com guarda-corpo dos dois lados
+      const lance = (Xa, Xb, f0, f1, y0, y1) => {
+        const n = PAS.DEG, dy = (y0 - y1) / n, df = (f1 - f0) / n;
+        for (let i = 0; i < n; i++) {
+          const fa = f0 + df * i, fb = fa + df, y = y0 - dy * (i + 1);
+          m.quad(Pf(Xa, y + dy, fa), Pf(Xb, y + dy, fa), Pf(Xb, y, fa), Pf(Xa, y, fa), escurece(COR_CONC, 0.9), MAT.concreto);   // espelho
+          m.quad(Pf(Xa, y, fa), Pf(Xb, y, fa), Pf(Xb, y, fb), Pf(Xa, y, fb), COR_CONC, MAT.concreto);                              // piso
+        }
+        // laje de baixo da escada e as vigas laterais
+        m.quad(Pf(Xa, y0 - 10, f0), Pf(Xb, y0 - 10, f0), Pf(Xb, y1 - 10, f1), Pf(Xa, y1 - 10, f1), COR_BAIXO, MAT.concreto);
+        for (const X of [Xa, Xb]) {
+          m.quad(Pf(X, y0 - 10, f0), Pf(X, y1 - 10, f1), Pf(X, y1, f1), Pf(X, y0, f0), escurece(COR_CONC, 0.86), MAT.concreto);
+          m.quad(Pf(X, y0 + 2, f0), Pf(X, y1 + 2, f1), Pf(X, y1 + 34, f1), Pf(X, y0 + 34, f0), COR_GRADE, MAT.grade);
+          m.quad(Pf(X, y0 + 34, f0), Pf(X, y1 + 34, f1), Pf(X, y1 + 37, f1), Pf(X, y0 + 37, f0), escurece(COR_GRADE, 1.1), MAT.cromo);
+        }
+      };
+      const escadaU = (Xi, Xe, larg) => {
+        // Xi = lado de dentro (encosta na passarela), Xe = lado de fora; sinal diz pra que lado ela abre
+        const sg = Math.sign(Xe - Xi), R = PAS.RUN, Ym = T / 2;
+        const a0 = Xi, a1 = Xi + sg * larg, b0 = a1 + sg * 4, b1 = b0 + sg * larg;
+        const A0 = Math.min(a0, a1), A1 = Math.max(a0, a1), B0 = Math.min(b0, b1), B1 = Math.max(b0, b1);
+        lance(A0, A1, HL, HL + R, T, Ym);                       // 1º lance: sai do patamar de cima
+        bloco(Math.min(A0, B0), Math.max(A1, B1), HL + R, HL + R + 50, Ym - 10, Ym, COR_CONC, MAT.concreto);   // patamar do meio
+        m.quad(Pf(Math.min(A0, B0), Ym + 2, HL + R + 50), Pf(Math.max(A1, B1), Ym + 2, HL + R + 50), Pf(Math.max(A1, B1), Ym + 36, HL + R + 50), Pf(Math.min(A0, B0), Ym + 36, HL + R + 50), COR_GRADE, MAT.grade);
+        for (const X of [Math.min(A0, B0), Math.max(A1, B1)]) m.quad(Pf(X, Ym + 2, HL + R), Pf(X, Ym + 2, HL + R + 50), Pf(X, Ym + 36, HL + R + 50), Pf(X, Ym + 36, HL + R), COR_GRADE, MAT.grade);
+        lance(B0, B1, HL + R, HL, Ym, 0);                        // 2º lance: volta descendo até o chão
+        // colunas do patamar do meio
+        for (const X of [Math.min(A0, B0) + 4, Math.max(A1, B1) - 4]) bloco(X - 4, X + 4, HL + R + 21, HL + R + 29, 0, Ym - 10, [172, 168, 160], MAT.pichado);
+        // coluna embaixo do patamar de cima
+        bloco((A0 + A1) / 2 - 7, (A0 + A1) / 2 + 7, -7, 7, 0, H0 - 2, [172, 168, 160], MAT.pichado);
+      };
+      escadaU(w + 345, w + 450, 50);                   // lado da cidade (na calçada)
+      if (!estacao) escadaU(-(w + 26), -(w + 116), 42); // lado do rio (na ciclovia)
+      else {
+        // torre de escada/elevador descendo na plataforma da estação
+        bloco(xR, xR + 44, -32, 32, 18, T + 4, [188, 184, 176], MAT.concreto);
+        bloco(xR + 4, xR + 40, -33, 33, 60, T - 10, [92, 116, 132], MAT.vidroPredio);
+        bloco(xR - 2, xR + 46, -36, 36, T + 4, T + 12, [150, 162, 172], MAT.cromo);
+      }
+      // ---- placa verde e faixas de anúncio na frente (de cara pra quem vem) ----
+      const Lp = { x: L.x - fx * (HL + 2), z: L.z - fz * (HL + 2), th };
+      const k = pa.k || 0;
+      if (estacao) {
+        const uv = P3.atlas.placa({ txt: 'ESTAÇÃO ' + pa.nome.toUpperCase(), sub: 'CPTM · LINHA 9 ESMERALDA', cor: 'cptm' });
+        placaPlana(m, Lp, 0, T - 8, Math.min(300, w * 1.3), 58, uv, true);
+      } else {
+        const op = [{ txt: 'AV. NAÇÕES UNIDAS', sub: '↓        ↓        ↓', cor: 'verde' }, { txt: 'MARGINAL PINHEIROS', sub: 'EXPRESSA  ↓    ↓', cor: 'verde' }][k % 2];
+        placaPlana(m, Lp, 0, T - 6, Math.min(230, w * 1.05), 56, P3.atlas.placa(op), true);
+      }
+      for (const sx of [-1, 1]) placaPlana(m, Lp, lc * sx * (estacao ? Math.min(150, w * 0.65) + 70 : Math.min(115, w * 0.53) + 70), T + 2, 120, 38, P3.atlas.anuncio(k * 3 + (sx > 0 ? 1 : 0)), true);
+      // ---- gente passando (parada no lugar, no ritmo de quem anda) ----
+      for (let i = 0; i < 4; i++) {
+        if (hs(k, 80 + i) < 0.3) continue;
+        const X = xR0 + 30 + hs(k, 90 + i) * (xC - xR0 - 60), f = (hs(k, 100 + i) - 0.5) * 34, p = Pf(X, 0, f);
+        pessoa(m, p[0], T, p[2], -th + (hs(k, 110 + i) < 0.5 ? Math.PI / 2 : -Math.PI / 2) * lc, k * 7 + i, 'pe');
+      }
+      { const i = 7, p = Pf(w + 370, 0, HL + (i + 0.5) * PAS.RUN / PAS.DEG); pessoa(m, p[0], T - (i + 1) * (T / 2) / PAS.DEG, p[2], -th + Math.PI, k * 7 + 9, 'pe'); }
+    }
+
+    // ---------- gente ----------
+    const ROUPA = [[196, 48, 44], [44, 82, 160], [226, 226, 218], [58, 58, 62], [214, 168, 44], [62, 128, 80], [140, 64, 132], [120, 92, 62], [230, 120, 40], [90, 150, 190]];
+    const CALCA = [[44, 54, 84], [62, 62, 66], [108, 90, 70], [32, 32, 36], [86, 96, 70]];
+    const PELE = [[232, 192, 152], [200, 146, 106], [160, 108, 76], [118, 80, 56], [94, 64, 46]];
+    const CABELO = [[32, 26, 22], [62, 42, 30], [22, 22, 24], [126, 96, 54], [150, 150, 146]];
+    // pose: 'pe' (em pé), 'sentado' (no banco/sofá, assento na altura ya), 'chao' (sentado no chão), 'deitado' (coberto)
+    function pessoa(m, x, ya, z, yaw, k, pose, banco) {
+      const c = Math.cos(yaw), s = Math.sin(yaw);
+      const B = (lx, ly, lz, sx, sy, sz, cor, mat) => m.caixa(x + lx * c + lz * s, ya + ly, z - lx * s + lz * c, sx, sy, sz, cor, mat || MAT.liso, yaw);
+      const roupa = ROUPA[ix(k * 7 + 1, ROUPA.length)], calca = CALCA[ix(k * 3 + 2, CALCA.length)], pele = PELE[ix(k * 5 + 3, PELE.length)], cab = CABELO[ix(k * 11, CABELO.length)];
+      const bone = hs(k, 12) < 0.35, corBone = ROUPA[ix(k * 13 + 4, ROUPA.length)];
+      const cabeca = (y, lz) => { B(0, y, lz, 8, 9, 8, pele); if (bone) { B(0, y + 8, lz, 9, 3, 9, corBone); B(0, y + 8, lz - 5, 8, 1.5, 5, corBone); } else B(0, y + 8, lz + 0.5, 8.6, 3, 8.6, cab); };
+      if (pose === 'deitado') {
+        // deitado embaixo do cobertor, só a cabeça pra fora
+        const cob = ROUPA[ix(k * 3 + 5, ROUPA.length)];
+        B(0, 0, 4, 18, 9, 42, escurece(cob, 0.9), MAT.lona);
+        B(0, 0, -20, 8, 8, 8, pele); B(0, 6, -19.5, 8.6, 3, 8.6, cab);
+        return;
+      }
+      if (pose === 'sentado' || pose === 'chao') {
+        const yb = pose === 'chao' ? 0 : (banco || 13);
+        if (pose === 'chao') { B(0, 0, -8, 13, 5, 16, calca); }              // pernas cruzadas no chão
+        else { B(0, yb - 1, -7, 13, 5, 15, calca); for (const sx of [-3.5, 3.5]) B(sx, 0, -14, 5, yb, 5, calca); }
+        B(0, yb + 3, 1, 15, 17, 8, roupa);
+        for (const sx of [-9.5, 9.5]) B(sx, yb + 6, -2, 4, 13, 5, roupa);
+        cabeca(yb + 20, 1);
+        return;
+      }
+      for (const sx of [-3.5, 3.5]) B(sx, 0, 0, 5, 22, 6, calca);
+      B(0, 22, 0, 15, 17, 8, roupa);
+      for (const sx of [-9.5, 9.5]) B(sx, 23, 0, 4, 16, 5, roupa);
+      cabeca(39, 0);
+    }
+
+    // ---------- acampamento ----------
+    const LONAS = [[38, 86, 172], [38, 86, 172], [32, 32, 36], [214, 112, 38], [96, 112, 128], [58, 108, 70], [170, 40, 40]];
+    function acampamento(m, ac) {
+      const q0 = em(ac.s); if (q0.perf === 'p' || q0.cen === 'aut') return;
+      const lr = ladoRio(q0.perf), lc = -lr, k0 = ac.k;
+      // pilares do viaduto em cima (pra não pôr barraca atravessada neles)
+      const evita = [];
+      if (ac.tipo === 'viaduto') { const v = P3.viadutos().find((x) => Math.abs(x.s - ac.sv) < 5); if (v) for (const p of curvaViaduto(v).pilares) evita.push(p); }
+      // postes de luz do canteiro (a cada 150, ou 300 + 40 do outro lado)
+      for (let s = Math.floor((ac.s - ac.ext - 60) / 150) * 150; s < ac.s + ac.ext + 60; s += 150) for (const s2 of [s, s + 40]) { const q = em(s2), L = lugar(s2, lc * (q.w + 20)); evita.push([L.x, L.z]); }
+      for (const pa of P3.passarelas()) if (Math.abs(pa.s - ac.s) < 600) { const q = em(pa.s), L = lugar(pa.s, lc * (q.w + 50)); evita.push([L.x, L.z]); }
+      // passarela: a escada começa logo depois
+      const livreEm = (x, z, r) => evita.every(([px, pz]) => Math.hypot(px - x, pz - z) > r + 8);
+      // um objeto no chão: s (ao longo), d (distância da beira da pista, lado da cidade)
+      const onde = (s, d) => { const q = em(s), L = lugar(s, lc * (q.w + d)); return { x: L.x, z: L.z, th: L.th, yaw: yawDe(L.th) }; };
+      // frame local do objeto: lx = de lado (+ pra cidade), lz = ao longo (+ pra frente)
+      const frame = (o, giro) => {
+        const a = o.th + giro, Rx = Math.cos(a), Rz = Math.sin(a), Fx = Math.sin(a), Fz = -Math.cos(a);
+        return { yaw: -a, P_: (lx, y, lz) => [o.x + lc * lx * Rx + lz * Fx, y, o.z + lc * lx * Rz + lz * Fz] };
+      };
+      const praPista = (o, g) => o.yaw + lc * Math.PI / 2 + (g || 0);   // gente olhando pra pista
+      const n = Math.max(3, Math.round(ac.ext * 2 / 50)), passo = ac.ext * 2 / n;
+      let pessoas = 0;
+      for (let i = 0; i < n; i++) {
+        const k = k0 * 31 + i, sB = ac.s - ac.ext + (i + 0.5) * (ac.ext * 2 / n) + (hs(k, 1) - 0.5) * 12;
+        // fileira de trás (encostada no muro/prédio): barraca, barraco, lona esticada
+        const dT = 60 + hs(k, 2) * 2, oT = onde(sB, dT);
+        if (livreEm(oT.x, oT.z, 30)) {
+          const r = hs(k, 3), giro = (hs(k, 4) - 0.5) * 0.5;
+          if (r < 0.26) barracaA(m, frame(oT, giro), LONAS[ix(k, LONAS.length)], k);
+          else if (r < 0.46) iglu(m, oT, LONAS[ix(k + 3, LONAS.length)], k, oT.th + (lc > 0 ? Math.PI : 0));
+          else if (r < 0.68) { lonaEsticada(m, frame(oT, giro * 0.4), LONAS[ix(k + 1, LONAS.length)], k); if (pessoas < 3 && hs(k, 9) < 0.6) { const o2 = onde(sB, dT - 10); pessoa(m, o2.x, 7, o2.z, o2.yaw + 0.3, k, 'deitado'); pessoas++; } }
+          else if (r < 0.88) barraco2(m, frame(oT, giro * 0.3), k);
+          else { const f = frame(oT, giro); colchao(m, f, k); }
+        }
+        // fileira da frente (perto da guia): carrinho, sofá, sacos, papelão, gente, cachorro
+        const dF = 26 + hs(k, 5) * 3, oF = onde(sB + passo * 0.5 + (hs(k, 6) - 0.5) * 10, dF);
+        if (!livreEm(oF.x, oF.z, 14)) continue;
+        const r2 = hs(k, 7), g2 = (hs(k, 8) - 0.5) * 0.8;
+        if (r2 < 0.2) carrinho(m, frame(oF, g2), k);
+        else if (r2 < 0.36) { const f = frame(oF, g2 * 0.3); sofa(m, f, k); if (pessoas < 4 && hs(k, 11) < 0.75) { const p = f.P_(-3, 0, (hs(k, 12) - 0.5) * 24); pessoa(m, p[0], 0, p[2], praPista(oF, g2 * 0.3), k, 'sentado', 13); pessoas++; } }
+        else if (r2 < 0.5) sacos(m, oF, k);
+        else if (r2 < 0.62) { papelao(m, frame(oF, g2), k); if (pessoas < 4) { pessoa(m, oF.x, 1, oF.z, praPista(oF, g2), k, 'chao'); pessoas++; } }
+        else if (r2 < 0.72) { caixote(m, frame(oF, g2), k); if (pessoas < 4) { pessoa(m, oF.x, 0, oF.z, praPista(oF, g2), k, 'sentado', 12); pessoas++; } }
+        else if (r2 < 0.8) cachorro(m, frame(oF, g2 + 1.2), k);
+        else if (r2 < 0.88) varal(m, onde(sB + passo * 0.5 - 22, 37), onde(sB + passo * 0.5 + 22, 38), k);
+        else if (r2 < 0.94) fogareiro(m, oF, k);
+        else if (pessoas < 4) { pessoa(m, oF.x, 0, oF.z, oF.yaw + g2 * 3, k, 'pe'); pessoas++; }
+      }
+      // sempre tem alguém e um vira-lata
+      if (pessoas === 0) { const o = onde(ac.s + 10, 30); if (livreEm(o.x, o.z, 10)) pessoa(m, o.x, 0, o.z, praPista(o), k0, 'chao'); }
+      { const o = onde(ac.s - ac.ext * 0.5, 24); if (livreEm(o.x, o.z, 10)) cachorro(m, frame(o, 0.9), k0 + 77); }
+      // lixo espalhado na calçada
+      for (let i = 0; i < 6; i++) {
+        const k = k0 * 13 + i, o = onde(ac.s + (hs(k, 1) - 0.5) * ac.ext * 2, 18 + hs(k, 2) * 62);
+        if (!livreEm(o.x, o.z, 8)) continue;
+        m.caixa(o.x, 0, o.z, 4 + hs(k, 3) * 6, 1 + hs(k, 4) * 3, 4 + hs(k, 5) * 6, [[180, 172, 160], [90, 88, 84], [200, 60, 50], [60, 100, 160], [170, 140, 100]][ix(k, 5)], MAT.liso, hs(k, 6) * 3);
+      }
+    }
+    // barraca de lona em A (cumeeira ao longo da calçada, porta virada pra pista)
+    function barracaA(m, F, cor, k) {
+      const W = 18 + hs(k, 20) * 2, Lg = 26 + hs(k, 21) * 8, Hh = 32 + hs(k, 22) * 8, P_ = F.P_;
+      const e = escurece(cor, 0.82);
+      m.quad(P_(-W, 0, -Lg), P_(-W, 0, Lg), P_(0, Hh, Lg), P_(0, Hh, -Lg), cor, MAT.lona);
+      m.quad(P_(W, 0, Lg), P_(W, 0, -Lg), P_(0, Hh, -Lg), P_(0, Hh, Lg), e, MAT.lona);
+      m.tri(P_(-W, 0, Lg), P_(W, 0, Lg), P_(0, Hh, Lg), e, MAT.lona);
+      m.tri(P_(W, 0, -Lg), P_(-W, 0, -Lg), P_(0, Hh, -Lg), e, MAT.lona);
+      // porta aberta (escuro lá dentro), do lado da pista
+      m.quad(P_(-W - 0.4, 0.5, -Lg * 0.5), P_(-W - 0.4, 0.5, Lg * 0.3), P_(-W * 0.45 - 0.4, Hh * 0.55, Lg * 0.3), P_(-W * 0.45 - 0.4, Hh * 0.55, -Lg * 0.5), [26, 26, 30], MAT.liso);
+      // pedra/pneu segurando a lona
+      const p = P_(W * 0.7, 0, Lg * 0.8); m.caixa(p[0], 0, p[2], 8, 5, 8, [70, 70, 72], MAT.liso, F.yaw);
+    }
+    // barraca de camping (iglu), doada
+    function iglu(m, o, cor, k, alvo) {
+      const r = 18 + hs(k, 30) * 2, h = 28 + hs(k, 31) * 6, N = 6, g = hs(k, 32) * 3;
+      const anel = (rr, y) => { const a = []; for (let i = 0; i < N; i++) { const t = g + i / N * Math.PI * 2; a.push([o.x + Math.cos(t) * rr, y, o.z + Math.sin(t) * rr]); } return a; };
+      const A = anel(r, 0), B = anel(r * 0.8, h * 0.62), topo = [o.x, h, o.z];
+      for (let i = 0; i < N; i++) {
+        const j = (i + 1) % N, c = i % 2 ? cor : escurece(cor, 0.86);
+        m.quad(A[i], A[j], B[j], B[i], c, MAT.lona);
+        m.tri(B[i], B[j], topo, escurece(c, 1.06), MAT.lona);
+      }
+      // varetas e a porta
+      const porta = ((Math.round((alvo - g) / (Math.PI * 2 / N) - 0.5) % N) + N) % N;
+      m.quad(A[porta], A[(porta + 1) % N], B[(porta + 1) % N], B[porta], [30, 30, 34], MAT.liso);
+    }
+    // lona esticada em 4 paus, com o fundo fechado (por baixo: colchão)
+    function lonaEsticada(m, F, cor, k) {
+      const P_ = F.P_, W = 18 + hs(k, 40) * 2, Lg = 30 + hs(k, 41) * 8, hT = 48 + hs(k, 42) * 8, hF = hT - 12;
+      for (const [lx, lz, h] of [[-W, -Lg, hF], [-W, Lg, hF], [W, -Lg, hT], [W, Lg, hT]]) { const p = P_(lx, 0, lz); m.caixa(p[0], 0, p[2], 2.4, h, 2.4, [110, 86, 60], MAT.liso, F.yaw); }
+      m.quad(P_(-W - 4, hF - 3, -Lg - 4), P_(-W - 4, hF - 3, Lg + 4), P_(W, hT + 1, Lg + 4), P_(W, hT + 1, -Lg - 4), cor, MAT.lona);
+      m.quad(P_(W, 0, -Lg - 4), P_(W, 0, Lg + 4), P_(W, hT, Lg + 4), P_(W, hT, -Lg - 4), escurece(LONAS[ix(k + 2, LONAS.length)], 0.9), MAT.lona);
+      if (hs(k, 43) < 0.6) m.quad(P_(-W, 0, Lg + 2), P_(W, 0, Lg + 2), P_(W, hT, Lg + 2), P_(-W, hF, Lg + 2), escurece(cor, 0.8), MAT.lona);
+      colchao(m, F, k + 5, -4);
+      // tralha no fundo
+      const p = P_(W - 10, 0, -Lg + 12); m.caixa(p[0], 0, p[2], 14, 12 + hs(k, 44) * 8, 16, [168, 134, 92], MAT.liso, F.yaw);
+    }
+    // barraco de madeirite com telhado de fibrocimento ou lona e pneu em cima
+    function barraco2(m, F, k) {
+      const P_ = F.P_, W = 18 + hs(k, 50) * 2, Lg = 26 + hs(k, 51) * 8, h = 50 + hs(k, 52) * 10;
+      const cor = [[164, 126, 84], [146, 112, 76], [176, 150, 108], [128, 104, 80]][ix(k, 4)];
+      const c = P_(0, 0, 0); m.caixa(c[0], 0, c[2], W * 2, h, Lg * 2, cor, MAT.madeira, F.yaw);
+      // placa de outra cor remendada e a porta (de cara pra pista)
+      m.quad(P_(-W - 0.5, 4, Lg * 0.2), P_(-W - 0.5, 4, Lg * 0.85), P_(-W - 0.5, h * 0.7, Lg * 0.85), P_(-W - 0.5, h * 0.7, Lg * 0.2), escurece([[200, 190, 170], [120, 130, 140], [176, 98, 70]][ix(k + 1, 3)], 1), MAT.madeira);
+      m.quad(P_(-W - 0.6, 0, -Lg * 0.6), P_(-W - 0.6, 0, -Lg * 0.1), P_(-W - 0.6, h * 0.78, -Lg * 0.1), P_(-W - 0.6, h * 0.78, -Lg * 0.6), [40, 34, 30], MAT.liso);
+      // telhado caindo pra trás
+      const lona = hs(k, 53) < 0.5, corT = lona ? LONAS[ix(k + 4, LONAS.length)] : [150, 152, 148];
+      m.quad(P_(-W - 4, h + 4, -Lg - 5), P_(-W - 4, h + 4, Lg + 5), P_(W + 3, h - 4, Lg + 5), P_(W + 3, h - 4, -Lg - 5), corT, lona ? MAT.lona : MAT.telha);
+      for (let i = 0; i < 2; i++) { const p = P_((i - 0.5) * W * 0.8, 0, (hs(k, 54 + i) - 0.5) * Lg); m.caixa(p[0], h + 0.5, p[2], 10, 4, 10, [36, 36, 38], MAT.liso, F.yaw); }
+    }
+    function colchao(m, F, k, dx) {
+      const p = F.P_(dx || 0, 0, 0), cor = [[208, 194, 154], [196, 186, 170], [170, 186, 200]][ix(k, 3)];
+      m.caixa(p[0], 0, p[2], 22, 5, 44, cor, MAT.lona, F.yaw);
+      const p2 = F.P_(dx || 0, 0, 6); m.caixa(p2[0], 5, p2[2], 21, 1.5, 22, ROUPA[ix(k + 2, ROUPA.length)], MAT.lona, F.yaw);
+    }
+    function sofa(m, F, k) {
+      const P_ = F.P_, cor = [[126, 72, 62], [92, 104, 82], [140, 122, 92], [70, 82, 110]][ix(k, 4)];
+      const c = P_(0, 0, 0); m.caixa(c[0], 0, c[2], 22, 13, 50, cor, MAT.lona, F.yaw);
+      const b = P_(10, 0, 0); m.caixa(b[0], 13, b[2], 6, 16, 50, escurece(cor, 0.9), MAT.lona, F.yaw);
+      for (const sz of [-1, 1]) { const a = P_(0, 0, sz * 23); m.caixa(a[0], 13, a[2], 22, 6, 5, escurece(cor, 0.95), MAT.lona, F.yaw); }
+    }
+    // carrinho de catador cheio de papelão
+    function carrinho(m, F, k) {
+      const P_ = F.P_, c = P_(0, 0, 0);
+      m.caixa(c[0], 9, c[2], 26, 26, 44, [118, 122, 128], MAT.cromo, F.yaw);
+      for (const sx of [-1, 1]) { const r = P_(sx * 14, 0, 6); m.caixa(r[0], 0, r[2], 3, 16, 16, [30, 30, 32], MAT.liso, F.yaw); }
+      for (const sx of [-1, 1]) { const h = P_(sx * 10, 0, -30); m.caixa(h[0], 30, h[2], 2, 2, 18, [90, 92, 96], MAT.cromo, F.yaw); }
+      let y = 35;
+      for (let i = 0; i < 2; i++) { const p = P_((hs(k, 60 + i) - 0.5) * 6, 0, (hs(k, 63 + i) - 0.5) * 8); const hh = 7 + hs(k, 66 + i) * 6; m.caixa(p[0], y, p[2], 24 - i * 3, hh, 38 - i * 5, [[178, 140, 96], [160, 124, 84], [196, 168, 120]][i], MAT.liso, F.yaw + (hs(k, 69 + i) - 0.5) * 0.4); y += hh; }
+    }
+    function caixote(m, F, k) { const p = F.P_(0, 0, 0); m.caixa(p[0], 0, p[2], 12, 12, 12, [150, 116, 72], MAT.madeira, F.yaw); }
+    function papelao(m, F, k) { const p = F.P_(0, 0, 0); m.caixa(p[0], 0, p[2], 26, 1, 40, [172, 136, 94], MAT.liso, F.yaw); }
+    function sacos(m, o, k) {
+      for (let i = 0; i < 3; i++) {
+        const cor = [[28, 28, 32], [28, 28, 32], [226, 226, 220], [52, 90, 160]][ix(k + i, 4)];
+        m.bolha(o.x + (hs(k, 70 + i) - 0.5) * 22, -7, o.z + (hs(k, 73 + i) - 0.5) * 22, 8 + hs(k, 76 + i) * 3, 22 + hs(k, 79 + i) * 6, cor, MAT.lona, k + i);
+      }
+    }
+    // vira-lata caramelo
+    function cachorro(m, F, k) {
+      const P_ = F.P_, cor = [[200, 142, 72], [200, 142, 72], [70, 56, 46], [226, 210, 180]][ix(k, 4)];
+      const deitado = hs(k, 90) < 0.5;
+      const c = P_(0, 0, 0);
+      if (deitado) {
+        m.caixa(c[0], 0, c[2], 9, 7, 20, cor, MAT.liso, F.yaw);
+        const h = P_(0, 0, -12); m.caixa(h[0], 0, h[2], 7, 6, 7, cor, MAT.liso, F.yaw);
+        const f = P_(0, 0, -16.5); m.caixa(f[0], 0.5, f[2], 4, 3.5, 3, escurece(cor, 0.8), MAT.liso, F.yaw);
+        return;
+      }
+      m.caixa(c[0], 8, c[2], 8, 8, 20, cor, MAT.liso, F.yaw);
+      for (const [sx, sz] of [[-2.5, -7], [2.5, -7], [-2.5, 7], [2.5, 7]]) { const p = P_(sx, 0, sz); m.caixa(p[0], 0, p[2], 2.5, 8, 2.5, cor, MAT.liso, F.yaw); }
+      const h = P_(0, 0, -12); m.caixa(h[0], 12, h[2], 7, 7, 8, cor, MAT.liso, F.yaw);
+      const f = P_(0, 0, -17); m.caixa(f[0], 12, f[2], 4, 4, 3, escurece(cor, 0.8), MAT.liso, F.yaw);
+      for (const sx of [-2.5, 2.5]) { const o = P_(sx, 0, -11); m.caixa(o[0], 19, o[2], 2, 3, 2, escurece(cor, 0.7), MAT.liso, F.yaw); }
+      const r = P_(0, 0, 11.5); m.caixa(r[0], 14, r[2], 2, 2, 6, cor, MAT.liso, F.yaw);
+    }
+    function varal(m, a, b, k) {
+      for (const o of [a, b]) m.caixa(o.x, 0, o.z, 2, 46, 2, [110, 86, 60], MAT.liso);
+      fio(m, [a.x, 44, a.z], [b.x, 44, b.z], 5);
+      for (let i = 0; i < 4; i++) {
+        const t = 0.2 + i * 0.2, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, y = 44 - 5 * 4 * t * (1 - t);
+        const yaw = Math.atan2(b.x - a.x, b.z - a.z);
+        m.caixa(x, y - 15, z, 1, 14, 11, ROUPA[ix(k * 3 + i, ROUPA.length)], MAT.lona, yaw);
+      }
+    }
+    // lata com fogo (de noite acende)
+    function fogareiro(m, o, k) {
+      m.caixa(o.x, 0, o.z, 10, 14, 10, [86, 66, 56], MAT.liso);
+      m.caixa(o.x, 14, o.z, 7, 4, 7, [255, 150, 60], MAT.poste);
+      m.caixa(o.x + 9, 0, o.z + 3, 3, 9, 3, [70, 70, 72], MAT.liso);   // panela do lado
     }
     // ===== a cena da arte: favela no barranco, fiação, rio sujo e a margem com mato, pedras e lixo =====
     // favela no barranco do lado da cidade (como na arte do trecho 3)
@@ -5929,7 +6366,7 @@ function colideTrafego(TR, mc, agora) {
         const s = k * 34, q = em(s); if (q.perf === 'p' || q.cen === 'aut') continue;
         const lr = ladoRio(q.perf);
         for (const [dA, dB, lado2] of [[92, 150, 0], [742, 788, 1]]) {
-          if (lado2 === 0 && P3.rampaEstaiada(s, 500)) continue;
+          if (lado2 === 0 && (P3.rampaEstaiada(s, 500) || P3.pasPerto(s, -50, 300))) continue;
           const d = dA + hs(k, 2 + lado2) * (dB - dA);
           // altura do barranco nesse ponto
           const y = lado2 === 0 ? (d < 112 ? 0 : Math.max(-38, -38 * (d - 112) / 38)) : (d < 760 ? -38 : Math.min(0, -38 + 38 * (d - 760) / 28));
@@ -6722,6 +7159,24 @@ void main() {
       float cu = fract(u / 22.0), cv = fract(v / 48.0);
       if (h12(cel + 7.3) < 0.45 && cu > 0.28 && cu < 0.72 && cv > 0.34 && cv < 0.7) { base = mix(base, vec3(1.0, 0.8, 0.45), uNoite); emis = uNoite; }
     }
+  } else if (m == 34) {
+    // grade de passarela e de escada: barras verticais com vão (dá pra ver através); longe vira meio transparente (sem cintilar)
+    vec3 tg = normalize(vec3(-n.z, 0.0, n.x));
+    float u = dot(P, tg), fu = fract(u / 7.0), dist = length(vRel);
+    bool barra = fu < 0.36 || fract((u + P.y * 1.3) / 46.0) < 0.07;
+    if (!barra && bayer4(gl_FragCoord.xy) > smoothstep(380.0, 900.0, dist) * 0.55) discard;
+    base *= barra ? 1.0 : 0.8;
+  } else if (m == 35) {
+    // madeirite e tábua: faixas horizontais, emendas e manchas de chuva
+    if (abs(n.y) < 0.5) {
+      vec3 tg = normalize(vec3(-n.z, 0.0, n.x));
+      float u = dot(P, tg);
+      base *= 0.86 + 0.18 * step(0.5, fract(P.y / 7.0)) - 0.1 * step(fract(u / 31.0), 0.06);
+      base *= 0.92 + 0.12 * h12(vec2(floor(u / 31.0), 3.0));
+    } else base *= 0.9 + 0.14 * h12(floor(P.xz / 6.0));
+  } else if (m == 36) {
+    // lona: dobras e manchas
+    base *= 0.84 + 0.24 * h12(floor(P.xz / 7.0) + floor(P.y / 6.0));
   } else if (m == 11 || m == 12) {
     vec4 tx = texture(uAtlas, vUv); base = tx.rgb; emis = 0.55 * uNoite;
   } else if (m == 16) {
