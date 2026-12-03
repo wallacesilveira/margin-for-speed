@@ -9011,7 +9011,7 @@ void main() {
   // ---- ONLINE (Supabase Realtime): quem está jogando aparece pros outros como carro "fantasma" com o nome em cima ----
   // Cada celular manda ~4x por segundo onde está na volta (posição no plano, faixa, velocidade); os outros preveem o
   // movimento entre uma mensagem e outra, então o carro anda liso. Não bate (o trânsito de cada um é diferente).
-  const ONLINE_URL = '', ONLINE_CHAVE = '';
+  const ONLINE_URL = 'https://pnbbrtfrjrmzzygdrrwr.supabase.co', ONLINE_CHAVE = 'sb_publishable_90twBdzTtWt_24e7oMBUgQ_4zyZb_d9';
   const ONLINE_LIGAVEL = (ONLINE_URL.indexOf('supabase.co') > 0 && /github\.io$|pages\.dev$|netlify\.app$|vercel\.app$|^localhost$/.test(location.hostname)) || !!window.__onlineTeste;
   const online = { ok: false, qtd: 1, outros: new Map(), enviaT: 0, canal: null, id: null, nomesEl: null, contaEl: null, tags: new Map() };
   try { online.id = sessionStorage.getItem('margin_id') || (Math.random().toString(36).slice(2, 10)); sessionStorage.setItem('margin_id', online.id); } catch (e) { online.id = Math.random().toString(36).slice(2, 10); }
@@ -9032,7 +9032,7 @@ void main() {
       return;
     }
     const sc = document.createElement('script');
-    sc.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';
+    sc.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.1/dist/umd/supabase.js';
     sc.onload = () => {
       try {
         const sb = window.supabase.createClient(ONLINE_URL, ONLINE_CHAVE, { realtime: { params: { eventsPerSecond: 12 } } });
