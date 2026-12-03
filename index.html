@@ -310,9 +310,15 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--neon-azul);
 .bt-menu:active { transform: scale(0.97); background: rgba(60, 52, 24, 0.8); }
 @media (max-height: 700px) { .logo-margi { font-size: min(17vw, 4.6rem); } .logo-speed { font-size: min(12vw, 3.2rem); } }
 
-#menu .linha-nome { display: flex; align-items: center; gap: 8px; font: 700 12px 'Pixelify Sans', 'Courier New', monospace; letter-spacing: 0.1em; text-transform: uppercase; color: #C9C6BE; }
-#menu .linha-nome input { width: 150px; padding: 6px 10px; border: 0; font: 700 16px 'Pixelify Sans', 'Courier New', monospace; color: #F4C64E; background: rgba(16, 16, 20, 0.6); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.18);
-  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px); }
+#menu .linha-nome { display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: min(250px, 78vw); margin: 0 auto; padding: 5px 6px 5px 14px;
+  background: rgba(16, 16, 20, 0.6); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.16);
+  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px); }
+#menu .linha-nome[hidden] { display: none; }
+#menu .linha-nome span { flex: none; font: 700 12px 'Pixelify Sans', 'Courier New', monospace; letter-spacing: 0.12em; text-transform: uppercase; color: #C9C6BE; line-height: 1; }
+#menu .linha-nome input { flex: 1; min-width: 0; width: auto; height: 32px; margin: 0; padding: 0 10px; box-sizing: border-box; -webkit-appearance: none; appearance: none; border: 0; border-radius: 0; outline: none; box-shadow: none;
+  font: 700 16px 'Pixelify Sans', 'Courier New', monospace; line-height: 32px; color: #F4C64E; background: rgba(255, 255, 255, 0.07); text-align: left; }
+#menu .linha-nome input::placeholder { color: rgba(233, 230, 222, 0.45); }
+#menu .linha-nome input:focus { background: rgba(244, 198, 78, 0.12); }
 </style>
 
 <div id="app">
@@ -365,7 +371,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--neon-azul);
       <p id="slogan" class="slogan">acelera · costura · não para</p>
     </div>
     <div class="bloco">
-      <label id="linhaNome" class="linha-nome" hidden>Piloto <input id="nomePiloto" maxlength="14" autocomplete="off" enterkeyhint="done"></label>
+      <label id="linhaNome" class="linha-nome" hidden><span>Piloto</span><input id="nomePiloto" maxlength="14" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="done"></label>
       <div class="recorde-box"><span class="rot">Recorde</span><span id="menuRecorde" class="num">0</span></div>
       <div class="modo modo-jogo" role="radiogroup" aria-label="Modo de jogo">
         <button id="jogoNormal" class="modo-op" type="button" role="radio" aria-checked="true">Normal</button>
@@ -7560,10 +7566,24 @@ void main() {
       P3.telaFantasma = {};
       for (const f of (P3.fantasmas || [])) {
         if (f.s < cam.s - 400 || f.s > cam.s + VER) continue;
-        const q = P3.baseP({}, f.s), ms = malhaDe('corrida', () => P3.corrida());
-        const x = q.x + Math.cos(q.th) * f.lat, z = q.y + Math.sin(q.th) * f.lat, yaw = -(q.th + (f.ps || 0));
-        desenharObjeto(ms.obj, x, 0, z, yaw, 0, 0, 74 / ms.L, f.cor3, !!f.freio);
-        sombra(x, z, yaw, 74, ms.W * 74 / ms.L);
+        const q = P3.baseP({}, f.s), x = q.x + Math.cos(q.th) * f.lat, z = q.y + Math.sin(q.th) * f.lat, yaw = -(q.th + (f.ps || 0));
+        if (jog && f.carro === jog.id) {
+          // mesmo carro que o seu (do mesmo tamanho), na cor dele, com as rodas girando
+          const r = jog.info; f.giro = (f.giro || 0);
+          desenharObjeto(jog.obj, x, 0, z, yaw, 0, 0, 1, f.cor3, !!f.freio);
+          const c = Math.cos(yaw), s = Math.sin(yaw), giro = (tempo * (f.v || 0)) / r.R;
+          for (const w of r.rodas) {
+            const wx = x + w.x * c + w.z * s, wz = z - w.x * s + w.z * c;
+            P3.modelo(mM, wx - cm.pos[0], w.y - cm.pos[1], wz - cm.pos[2], yaw, -giro, 0, 1);
+            gl.uniformMatrix4fv(c2u(), false, mM); gl.uniform3f(progCena.u.uPintura, 0.5, 0.5, 0.5); usarMalha(jog.roda);
+          }
+          sombra(x, z, yaw, r.L, r.W);
+        } else {
+          // carro diferente do seu: esportivo do MESMO tamanho do seu carro
+          const ms = malhaDe('corrida', () => P3.corrida()), L = jog ? jog.info.L : 110;
+          desenharObjeto(ms.obj, x, 0, z, yaw, 0, 0, L / ms.L, f.cor3, !!f.freio);
+          sombra(x, z, yaw, L, ms.W * L / ms.L);
+        }
         const X = x - cm.pos[0], Y = 46 - cm.pos[1], Z = z - cm.pos[2], m = mVP;
         const cw = m[3] * X + m[7] * Y + m[11] * Z + m[15];
         if (cw > 1) {
@@ -9020,7 +9040,7 @@ void main() {
     if (!m || m.i === online.id) return;
     let g = online.outros.get(m.i);
     if (!g) { g = { sp: m.sp, ln: m.ln, ps: m.ps || 0 }; online.outros.set(m.i, g); }
-    Object.assign(g, { nome: String(m.n || 'Piloto').slice(0, 14), cor: /^#[0-9a-fA-F]{6}$/.test(m.c) ? m.c : '#D3202A', alvoSp: m.sp, alvoLn: m.ln, v: m.v || 0, alvoPs: m.ps || 0, vt: m.vt || 0, f: !!m.f, t: performance.now() });
+    Object.assign(g, { nome: String(m.n || 'Piloto').slice(0, 14), cor: /^#[0-9a-fA-F]{6}$/.test(m.c) ? m.c : '#D3202A', alvoSp: m.sp, alvoLn: m.ln, v: m.v || 0, alvoPs: m.ps || 0, vt: m.vt || 0, f: !!m.f, k: String(m.k || ''), t: performance.now() });
     g.cor3 = P3.cor(g.cor).map((x) => x / 255);
   }
   function iniciarOnline() {
@@ -9071,7 +9091,7 @@ void main() {
     if (online.ok && online.canal && agora - online.enviaT > 250 && estado === 'jogando') {
       online.enviaT = agora;
       const cc = garagem.carros[garagem.atual] || {};
-      try { online.canal.enviar({ i: online.id, n: nomePiloto(), c: cc.cor || '#E8E8E8', sp: Math.round(mc.s - ini), ln: Math.round(mc.lat / p.w * 1000) / 1000, v: Math.round(car.v || 0), ps: Math.round((car.psi || 0) * 1000) / 1000, vt: (P.voltas || []).length, f: pedal.freio ? 1 : 0 }); } catch (e) {}
+      try { online.canal.enviar({ i: online.id, n: nomePiloto(), c: cc.cor || '#E8E8E8', sp: Math.round(mc.s - ini), ln: Math.round(mc.lat / p.w * 1000) / 1000, v: Math.round(car.v || 0), ps: Math.round((car.psi || 0) * 1000) / 1000, vt: (P.voltas || []).length, f: pedal.freio ? 1 : 0, k: garagem.atual }); } catch (e) {}
     }
     // os outros: prevê o movimento e corrige devagar (sem pulo)
     const F = [];
@@ -9086,7 +9106,7 @@ void main() {
       for (const v0 of (P.voltas && P.voltas.length ? P.voltas : [P.sPlano || 0])) { const c = v0 + g.sp; if (c < P.s - 60 && Math.abs(c - mc.s) < dMin) { dMin = Math.abs(c - mc.s); s = c; } }
       if (s === null) continue;
       const q = P.pts[Math.min(P.pts.length - 1, idxEm(P, s))];
-      F.push({ id, s, lat: g.ln * q.w, ps: g.ps, cor3: g.cor3, nome: g.nome, cor: g.cor, freio: g.f });
+      F.push({ id, s, lat: g.ln * q.w, ps: g.ps, cor3: g.cor3, nome: g.nome, cor: g.cor, freio: g.f, carro: g.k, v: g.v });
     }
     P3.fantasmas = F;
     // nomes em cima dos carros (posição na tela vem do render)
