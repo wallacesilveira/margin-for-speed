@@ -1113,6 +1113,12 @@ function passoRacha(v, p, L, dt, jog, rng) {
   const alvo = faixaLat(p, v.faixa), dl = (alvo - v.lat) * Math.min(1, 4 * dt);
   v.lat += Math.max(-190 * dt, Math.min(190 * dt, dl));
   if (v.seta && Math.abs(alvo - v.lat) < 6) v.seta = 0;
+  if (R.empurraVl) {
+    v.lat += R.empurraVl * dt; R.empurraVl *= Math.exp(-3.2 * dt); if (Math.abs(R.empurraVl) < 4) R.empurraVl = 0;
+    const lim = p.w - (p.fe > 25 && v.lat < 0 ? p.fe : p.fd > 25 && v.lat > 0 ? p.fd : 0) - (v.larg || 40) * 0.6;
+    if (Math.abs(v.lat) > lim) { v.lat = Math.sign(v.lat) * lim; R.empurraVl = -R.empurraVl * 0.2; }
+  }
+  if (R.ginga) { R.ginga *= Math.exp(-4.5 * dt); if (Math.abs(R.ginga) < 0.003) R.ginga = 0; }
 }
 const NIVEIS_RACHA = [
   { nome: 'NOVATO', est: 1, vmax: 1110, acc: 430, olhar: 0.85, troca: 0.75 },
@@ -8158,7 +8164,7 @@ void main() {
         const alvoG = ds > 0.3 ? Math.max(-0.2, Math.min(0.2, Math.atan2(dl, ds))) : 0;
         tv._g3 = (tv._g3 || 0) + (alvoG - (tv._g3 || 0)) * Math.min(1, 8 * dt);
         const B = tv.bat;   // atingido: gira, voa, capota (física no núcleo)
-        const x = q.x + Math.cos(q.th) * tv.lat, z = q.y + Math.sin(q.th) * tv.lat, yaw = -(q.th + (B ? B.yaw : tv._g3));
+        const x = q.x + Math.cos(q.th) * tv.lat, z = q.y + Math.sin(q.th) * tv.lat, yaw = -(q.th + (B ? B.yaw : tv._g3 + (tv.racha && tv.racha.ginga || 0)));
         const esc = tv.len ? tv.len / ms.L : 1;
         const freando = tv.freio > 0 || (tv.vAtual !== undefined && tv.vAtual < tv.v * 0.82);
         if (B) {
@@ -10325,7 +10331,8 @@ void main() {
       if (Math.abs(mc.lat - vei.lat) - vei.larg / 2 - mc.hw < 34 && relogio - ultimoToque < 2) raspao(vei, Math.sign(mc.lat - vei.lat));
     }
     const bateuEm = colideTrafego(trafego, mc, relogio);
-    if (bateuEm && (car.v || 0) * 0.2 < 150) { impacto(bateuEm, mc); som.batida(); if (!reduzMovimento) tremor = Math.max(tremor, 0.22); }
+    if (bateuEm && bateuEm.racha && !bateuEm.bat) toqueCorredor(bateuEm, mc);
+    else if (bateuEm && (car.v || 0) * 0.2 < 150) { impacto(bateuEm, mc); som.batida(); if (!reduzMovimento) tremor = Math.max(tremor, 0.22); }
     else if (bateuEm && semFim) batidaSemFim(bateuEm, mc);
     else if (bateuEm) {
       const vb = car.v || 0;
@@ -10335,6 +10342,38 @@ void main() {
     else if (m.muro < 0 && modo === 'pedais') muroPedais(m, h);
     else if (m.muro < 0 && (car.v || 0) * 0.2 >= 150) bater();
     else if (m.muro < 0) raspouMuro(m, h);
+  }
+  // encostou no corredor: é corrida, ninguém para. Empurra os dois de verdade e o racha segue.
+  function toqueCorredor(vei, mc) {
+    const th = P.pts[car.idx].th, fx = Math.sin(th), fy = -Math.cos(th), rx = Math.cos(th), ry = Math.sin(th);
+    const R = vei.racha, v1 = car.vel || 0, v2 = vei.vAtual !== undefined ? vei.vAtual : vei.v || 0;
+    const dS = mc.s - vei.s, dL = mc.lat - vei.lat, sg = Math.sign(dL) || 1;
+    const sobraS = vei.len * 0.45 + mc.hl * 0.9 - Math.abs(dS), sobraL = vei.larg * 0.42 + mc.hw * 0.85 - Math.abs(dL);
+    const deLado = sobraL < sobraS * 0.8;
+    let forca;
+    if (deLado) {
+      // lado a lado: os dois se afastam (ele mais, você um pouco), atrito tira um tiquinho de velocidade
+      const d = sobraL + 3, vemDeLado = Math.abs((car.vLat || 0) - 0) + Math.abs(R.empurraVl || 0);
+      forca = Math.min(1, 0.35 + vemDeLado / 400);
+      vei.lat -= sg * d * 0.65; car.x += rx * sg * d * 0.35; car.y += ry * sg * d * 0.35;
+      R.empurraVl = -sg * (110 + 190 * forca);
+      R.ginga = -sg * (0.06 + 0.08 * forca);
+      car.pC = Math.max(-0.5, Math.min(0.5, (car.pC || 0) + sg * (0.02 + 0.025 * forca))); car.psi = (car.pS || 0) + car.pC;
+      car.vel = v1 * 0.975; vei.vAtual = v2 * 0.96;
+    } else {
+      // frente/traseira: troca de velocidade entre carros de peso parecido, sem ninguém parar
+      const vRel = dS < 0 ? v1 - v2 : v2 - v1, J = Math.max(0, vRel) * 1.3 / 2, d = sobraS + 3;
+      forca = Math.min(1, J / 260);
+      if (dS < 0) { car.vel = v1 - J; vei.vAtual = v2 + J; vei.s += d * 0.7; car.x -= fx * d * 0.3; car.y -= fy * d * 0.3; }
+      else { car.vel = v1 + J * 0.85; vei.vAtual = Math.max(0, v2 - J); vei.s -= d * 0.7; car.x += fx * d * 0.3; car.y += fy * d * 0.3; }
+      R.ginga = (Math.random() < 0.5 ? -1 : 1) * (0.04 + 0.08 * forca);
+      R.empurraVl = (Math.random() - 0.5) * 120 * forca;
+    }
+    car.v = car.vel;
+    vei.imune = relogio + 0.35;
+    if (!reduzMovimento) tremor = Math.max(tremor, 0.1 + 0.14 * forca);
+    for (let i = 0; i < 6 + Math.round(10 * forca); i++) soltarFaisca(car.x + (vei.lat > mc.lat ? rx : -rx) * 18, car.y + (vei.lat > mc.lat ? ry : -ry) * 18, 1.2);
+    som.tranco();
   }
   function impacto(vei, mc, soOutro) {
     const M = MASSA_VEI[vei.tipo] || 1, e = 0.22;
