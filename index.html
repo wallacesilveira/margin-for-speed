@@ -7854,7 +7854,7 @@ void main() {
       if (cm.p1) {
         const r = jog.info, hY = th + vis.rel.x, f1x = Math.sin(hY), f1z = -Math.cos(hY), r1x = Math.cos(hY), r1z = Math.sin(hY);
         const fwd = -r.L * 0.03, lat = -r.W * 0.2, Hc = r.H || 44;
-        const balanco = -Math.sin(vis.roll.x) * Hc * 1.6;   // a cabeça vai pra fora da curva junto com a carroceria
+        const balanco = -Math.sin(vis.roll.x) * Hc * 0.5;   // a cabeça vai um pouco pra fora da curva (o grosso do balanço é a cabine mexendo, no desenho dela)
         let ex = car.x + f1x * fwd + r1x * (lat + balanco), ez = car.y + f1z * fwd + r1z * (lat + balanco), ey = Hc * 0.8 - Math.abs(vis.roll.x) * Hc * 0.15;
         // vibração do motor e da pista (mais forte rápido) e o tranco da batida leve
         const vib = Math.min(1, v / 900) * 0.35 + (cm.tremor > 0 ? cm.tremor / 0.25 * 2.2 : 0);
@@ -7961,6 +7961,11 @@ void main() {
       const fov = fovAtual();
       P3.perspectiva(mProj, fov, asp, cm.p1 ? 3 : CAM.near, CAM.far);
       P3.olhar(mView, cm.dir[0], cm.dir[1], cm.dir[2]);
+      if (cm.p1) {
+        // de dentro, a câmera inclina junto com a carroceria: o horizonte deita um pouco na curva
+        const ro = vis.roll.x * 0.9, cr = Math.cos(ro), sr = Math.sin(ro);
+        for (const k of [0, 4, 8]) { const a = mView[k], b = mView[k + 1]; mView[k] = cr * a + sr * b; mView[k + 1] = -sr * a + cr * b; }
+      }
       P3.mult(mVP, mProj, mView);
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, fbCena);
@@ -8281,19 +8286,33 @@ void main() {
       gl.bindVertexArray(null);
       desenharCabine(HH.noite);
     }
-    // ===== cabine da 1ª pessoa: pixel art no estilo do print (painel com luz ciano na borda, relógios laranja) =====
-    // Tudo é desenhado num canvas pequeno e depois "achatado" na paleta (cada pixel vira uma cor da paleta, sem borda borrada).
-    const cab = { cache: new Map(), w: 0, h: 0, volante: null, chaveV: '' }, CAB_DIV = 1.25;
+    // ===== cabine da 1ª pessoa: interior do Golf MK4 (como na foto), em pixel art =====
+    // Desenhada num canvas pequeno e "achatada" na paleta (cada pixel vira uma cor dela, sem borda borrada).
+    // O fundo é desenhado com uma margem (CAB_M) a mais em volta porque a cabine balança com a cabeça do motorista
+    // (curva, freada, aceleração, trepidação) enquanto a rua lá fora fica no lugar — é isso que dá a sensação de estar dentro.
+    const cab = { cache: new Map(), w: 0, h: 0, volante: null, chaveV: '', sx: 0, sy: 0, vsx: 0, vsy: 0, trep: 0 }, CAB_DIV = 1.25, CAB_M = 10;
     const lerpC = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
-    const PAL_DIA = { fundo: [16, 17, 20], escuro: [30, 32, 37], medio: [48, 52, 58], claro: [72, 78, 86], brilho: [124, 136, 146], reflexo: [186, 196, 202], forro: [56, 56, 60],
-      laranja: [210, 204, 192], laranjaEsc: [98, 94, 88], agulha: [236, 96, 30], lcdFundo: [26, 22, 18], lcd: [236, 132, 44], verm: [120, 40, 34], verde: [46, 96, 50], amar: [120, 100, 40],
+    const PAL_DIA = {
+      fundo: [12, 12, 14], escuro: [28, 29, 32], medio: [46, 48, 52], claro: [74, 77, 82], brilho: [120, 124, 130], reflexo: [204, 208, 212],
+      forro: [160, 158, 152], forro2: [124, 122, 116], forro3: [188, 186, 180],
+      madeira: [102, 38, 24], madeira2: [144, 62, 38], madeira3: [62, 22, 14],
+      alu: [178, 182, 188], alu2: [112, 116, 122],
+      banco: [42, 66, 134], banco2: [26, 40, 86], banco3: [70, 100, 180],
+      numero: [234, 234, 228], numeroEsc: [118, 118, 116], agulha: [228, 48, 34], lcdFundo: [24, 10, 8], lcd: [238, 72, 44],
+      verm: [150, 36, 30], verde: [46, 110, 54], amar: [150, 120, 40], azul: [40, 66, 140],
       pele: [196, 142, 106], pele2: [148, 98, 70], manga: [40, 48, 62], manga2: [62, 72, 90] };
-    const PAL_NOITE = { fundo: [12, 13, 17], escuro: [16, 34, 42], medio: [20, 72, 86], claro: [28, 124, 144], brilho: [50, 186, 208], reflexo: [140, 232, 242], forro: [22, 22, 27],
-      laranja: [224, 122, 30], laranjaEsc: [112, 56, 18], agulha: [250, 120, 34], lcdFundo: [40, 22, 10], lcd: [255, 146, 44], verm: [222, 58, 42], verde: [74, 216, 76], amar: [228, 184, 42],
-      pele: [168, 104, 72], pele2: [112, 64, 46], manga: [26, 34, 42], manga2: [40, 54, 64] };   // de noite a mão fica alaranjada (luz do painel), como no desenho
+    // de noite: quadro com a luz azul e ponteiros vermelhos do Golf, o resto bem escuro
+    const PAL_NOITE = {
+      fundo: [7, 7, 10], escuro: [15, 16, 21], medio: [26, 28, 36], claro: [42, 46, 58], brilho: [66, 74, 96], reflexo: [150, 162, 196],
+      forro: [66, 66, 70], forro2: [48, 48, 53], forro3: [84, 84, 90],
+      madeira: [52, 20, 14], madeira2: [76, 32, 20], madeira3: [32, 11, 8],
+      alu: [104, 110, 126], alu2: [62, 66, 80],
+      banco: [22, 32, 66], banco2: [13, 19, 42], banco3: [34, 50, 98],
+      numero: [96, 158, 255], numeroEsc: [40, 72, 156], agulha: [255, 58, 38], lcdFundo: [30, 8, 6], lcd: [255, 72, 42],
+      verm: [240, 50, 40], verde: [70, 220, 80], amar: [240, 190, 50], azul: [64, 112, 250],
+      pele: [146, 100, 78], pele2: [98, 64, 48], manga: [20, 26, 36], manga2: [32, 42, 56] };
     function paleta(noite) { const t = Math.round(Math.max(0, Math.min(1, noite)) * 4) / 4, P = { t }; for (const k in PAL_DIA) P[k] = lerpC(PAL_DIA[k], PAL_NOITE[k], t); return P; }
     const css = (c) => 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')';
-    // fonte de 3x5 pixels (visor do rádio e do quadro)
     const FONTE = { '0': '111101101101111', '1': '010110010010111', '2': '111001111100111', '3': '111001111001111', '4': '101101111001001', '5': '111100111001111', '6': '111100111101111', '7': '111001010010010', '8': '111101111101111', '9': '111101111001111',
       A: '010101111101101', B: '110101110101110', C: '011100100100011', D: '110101101101110', E: '111100110100111', F: '111100110100100', G: '011100101101011', H: '101101111101101', I: '111010010010111', J: '001001001101010', K: '101101110101101', L: '100100100100111', M: '101111111101101',
       N: '110101101101101', O: '010101101101010', P: '110101110100100', Q: '010101101110011', R: '110101110101101', S: '011100010001110', T: '111010010010010', U: '101101101101111', V: '101101101101010', W: '101101111111101', X: '101101010101101', Y: '101101010010010', Z: '111001010100111',
@@ -8305,10 +8324,10 @@ void main() {
       return t.length * 4 * e;
     }
     const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-    // "achata" o canvas na paleta: alfa vira 0/255 e cada cor vira a da paleta mais perto (sem borda borrada)
+    // "achata" o canvas na paleta: alfa vira 0/255 e cada cor vira a da paleta mais perto
     function achatar(c, P) {
       const g = c.getContext('2d'), w = c.width, h = c.height, im = g.getImageData(0, 0, w, h), d = im.data;
-      const cores = ['fundo', 'escuro', 'medio', 'claro', 'brilho', 'reflexo', 'forro', 'laranja', 'laranjaEsc', 'agulha', 'lcdFundo', 'lcd', 'verm', 'verde', 'amar', 'pele', 'pele2', 'manga', 'manga2'].map((k) => P[k]);
+      const cores = Object.keys(P).filter((k) => k !== 't').map((k) => P[k]);
       for (let i = 0; i < d.length; i += 4) {
         if (d[i + 3] < 110) { d[i + 3] = 0; continue; }
         d[i + 3] = 255;
@@ -8318,213 +8337,256 @@ void main() {
       g.putImageData(im, 0, 0);
       return c;
     }
-    // pinta uma forma com degradê pontilhado (Bayer 4x4): a forma vem de um caminho; cor(x, y, limiar) devolve a cor ou null (fica transparente)
-    function pontilhar(g, w, h, caminho, cor) {
-      const m = document.createElement('canvas'); m.width = w; m.height = h; const mg = m.getContext('2d');
-      caminho(mg); mg.fillStyle = '#fff'; mg.fill();
-      const ma = mg.getImageData(0, 0, w, h).data, im = g.getImageData(0, 0, w, h), d = im.data;
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        const i = (y * w + x) * 4; if (ma[i + 3] < 128) continue;
-        const c2 = cor(x, y, BAYER[(y & 3) * 4 + (x & 3)] / 16); if (!c2) continue;
+    // pinta uma forma com degradê pontilhado (Bayer 4x4). O = deslocamento do desenho (a margem); cor(x, y, limiar) em coordenadas da tela
+    function pontilhar(g, W, H, O, caminho, cor) {
+      const m = document.createElement('canvas'); m.width = W; m.height = H; const mg = m.getContext('2d');
+      mg.translate(O, O); caminho(mg); mg.fillStyle = '#fff'; mg.fill();
+      const ma = mg.getImageData(0, 0, W, H).data, im = g.getImageData(0, 0, W, H), d = im.data;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const i = (y * W + x) * 4; if (ma[i + 3] < 128) continue;
+        const c2 = cor(x - O, y - O, BAYER[(y & 3) * 4 + (x & 3)] / 16); if (!c2) continue;
         d[i] = c2[0]; d[i + 1] = c2[1]; d[i + 2] = c2[2]; d[i + 3] = 255;
       }
       g.putImageData(im, 0, 0);
     }
     const P0 = () => P;   // a pista (dentro da cabine o nome P é a paleta)
-    function geomCab(w, h) {
-      const k = 1 / CAB_DIV, deitado = w > h * 1.15;
-      // volante grande à esquerda (o motorista senta do lado esquerdo); o console com o rádio fica à direita
-      const r = deitado ? h * 0.36 : Math.min(w * 0.31, h * 0.19);
-      const cx = deitado ? w * 0.36 : w * 0.38;
-      const cy = deitado ? h + r * 0.02 : Math.min(h - Math.max(r * 0.62, 102 * k), h * 0.62 + r + h * 0.026);
-      const yD = cy - r - (deitado ? h * 0.05 : h * 0.026);
-      const s = Math.min(w, h * 0.55);
-      // moldura dos vidros bem fininha (só pra dar a sensação de estar dentro)
-      const teto = (x) => h * 0.022 + h * 0.008 * ((x - w * 0.5) / (w / 2)) ** 2;
-      const kx0 = cx + r * 1.08, kx1 = Math.min(w - 3, kx0 + (deitado ? w * 0.22 : w * 0.34));
-      return { cx, r, cy, yD, s, deitado, teto, kx0, kx1 };
-    }
     function rret(g, x, y, w, h, rr) { rr = Math.max(0, Math.min(rr, w / 2, h / 2)); g.beginPath(); g.moveTo(x + rr, y); g.arcTo(x + w, y, x + w, y + h, rr); g.arcTo(x + w, y + h, x, y + h, rr); g.arcTo(x, y + h, x, y, rr); g.arcTo(x, y, x + w, y, rr); g.closePath(); }
-    // onde fica cada peça (o fundo e cada quadro usam os mesmos números)
+    function poli(g, pts) { g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]); g.closePath(); }
+    // ---- onde fica cada peça (o fundo e cada quadro usam os mesmos números) ----
+    // O motorista olha reto pra frente: o volante fica no MEIO da tela, bem na frente dele (a rua some no centro, atrás do volante).
     function layoutCab(w, h) {
-      const G = geomCab(w, h), { cx, cy, r, yD, kx0, kx1, deitado, teto, s: sw } = G;
-      const qy = cy - r * 0.47, gr = r * 0.25;
-      G.relogios = [{ x: cx - r * 0.33, y: qy, r: gr, max: 26, verm: 22, passo: 2 }, { x: cx + r * 0.33, y: qy, r: gr, max: 9, verm: 7, passo: 1 }];
-      G.pequenos = [{ x: cx - r * 0.74, y: qy + r * 0.12, r: r * 0.11 }, { x: cx + r * 0.74, y: qy + r * 0.12, r: r * 0.11 }];
-      G.espias = { y: qy + gr + r * 0.1, x0: cx - r * 0.42 };
-      const kw = kx1 - kx0, ky = yD + (deitado ? h * 0.025 : h * 0.016);
-      const hv = Math.max(9, Math.round(kw * 0.15));
-      G.vents = { x: kx0 + kw * 0.05, y: ky, w: kw * 0.9, h: hv };
-      const hr = Math.max(26, Math.round(kw * 0.46));
-      G.radio = { x: kx0 + kw * 0.04, y: ky + hv + 5, w: kw * 0.92, h: hr };
-      const R = G.radio;
+      const deitado = w > h * 1.15;
+      const r = deitado ? h * 0.38 : Math.min(w * 0.31, h * 0.17);
+      const cx = Math.round(w * 0.5), yD = Math.round(deitado ? h * 0.57 : h * 0.6), cy = Math.round(yD + r * 0.9);
+      const G = { w, h, deitado, r, cx, cy, yD };
+      G.teto = (x) => (deitado ? h * 0.07 : h * 0.042) + h * 0.014 * ((x - w * 0.56) / (w / 2)) ** 2;   // borda do forro do teto
+      G.ySill = yD + h * (deitado ? 0.06 : 0.035);                                                    // parapeito da janela da porta
+      // coluna da esquerda (perto, grossa) e a da direita (longe, fina). t = em cima (no teto), b = embaixo; 0 = lado de fora, 1 = lado do para-brisa
+      G.colE = deitado ? { t0: w * 0.035, t1: w * 0.125, b0: w * 0.17, b1: w * 0.25 } : { t0: -w * 0.13, t1: 0, b0: w * 0.035, b1: w * 0.115 };
+      G.colD = deitado ? { t0: w * 0.965, t1: w * 1.04, b0: w * 0.905, b1: w * 0.975 } : null;
+      G.portaX = (y) => G.colE.b0 + w * 0.006 + (y - G.ySill) * (deitado ? 0.12 : 0.08);           // borda da frente da porta (encosta no painel)
+      G.kb = cy + r * 0.34;                                                                         // borda de baixo do painel (embaixo: assoalho e pedais)
+      // quadro de instrumentos (dentro do volante, em cima do miolo)
+      const qy = cy - r * 0.56, gr = r * 0.29;
+      G.relogios = [{ x: cx - r * 0.34, y: qy, r: gr, max: 24, verm: 99, passo: 6, menor: 2, vel: true }, { x: cx + r * 0.34, y: qy, r: gr, max: 18, verm: 15, passo: 2, menor: 1 }];
+      G.pequenos = [{ x: cx - r * 0.73, y: qy + r * 0.1, r: r * 0.12 }, { x: cx + r * 0.73, y: qy + r * 0.1, r: r * 0.12 }];
+      G.lcd = { x: cx - r * 0.13, y: qy + r * 0.12, w: r * 0.26, h: Math.max(8, Math.round(r * 0.1)) };
+      G.espias = { y: Math.round(qy - gr - r * 0.07), x0: cx - r * 0.2, passo: r * 0.045 };
+      // saída de ar e botão do farol do lado do motorista
+      G.ventE = { x: cx - r * 1.42, y: yD + r * 0.12, w: r * 0.3, h: r * 0.22 };
+      G.farol = { x: cx - r * 1.27, y: yD + r * 0.58, r: Math.max(4, r * 0.1) };
+      // console do meio: saídas de ar, moldura de madeira com o rádio e o ar, e o câmbio embaixo
+      const kx0 = cx + r * 1.22, kx1 = cx + r * (deitado ? 2.05 : 2.25), kw = kx1 - kx0;
+      G.kx0 = kx0; G.kx1 = kx1;
+      G.vents = { x: kx0 + kw * 0.05, y: yD + r * 0.1, w: kw * 0.9, h: Math.max(9, r * 0.2) };
+      G.madeira = { x: kx0 + kw * 0.02, y: G.vents.y + G.vents.h + r * 0.08, w: kw * 0.96, h: r * 0.98 };
+      const Md = G.madeira, pad = Math.max(3, kw * 0.07);
+      G.radio = { x: Md.x + pad, y: Md.y + pad, w: Md.w - 2 * pad, h: Math.max(26, Md.h * 0.48) };
+      const R = G.radio, hr = R.h;
       G.lcdR = { x: R.x + 4, y: R.y + 4, w: R.w * 0.6, h: Math.max(11, hr * 0.36) };
       G.relogioR = { x: R.x + R.w * 0.66, y: R.y + 4, w: R.w * 0.34 - 4, h: Math.max(11, hr * 0.36) };
       G.botoesR = { x: R.x + 4, y: G.lcdR.y + G.lcdR.h + 3, w: R.w - 8, h: Math.max(4, hr * 0.14) };
       G.knobsR = { y: G.botoesR.y + G.botoesR.h + Math.max(5, hr * 0.17), r: Math.max(3.5, hr * 0.13), x0: R.x + R.w * 0.13, x1: R.x + R.w * 0.87, play: R.x + R.w * 0.5 };
-      G.clima = { x: kx0 + kw * 0.05, y: R.y + hr + 5, w: kw * 0.9, h: Math.max(12, kw * 0.22) };
-      { const y0 = G.clima.y + G.clima.h + 6, sr = Math.max(4, kw * 0.07), sy = y0 + sr + 6, ty = sy + sr + 6, th = Math.min(h - ty - 10, kw * 0.32), gy = ty + Math.max(th, 0) + 10;
-        G.cambio = { x: (kx0 + kx1) / 2, y: h - gy > 10 ? gy - 3 : Math.min(h - 8, y0 + 20), ok: h - gy > 10 }; }
-      // retrovisor de dentro (com o reflexo da rua de trás) e o de fora, do lado do motorista
-      // fica entre o placar (esquerda) e os botões de pausa/câmera (direita), logo abaixo da faixa do trecho
-      const mx = deitado ? w * 0.5 : w * 0.535, mw = Math.min(w * (deitado ? 0.24 : 0.32), h * 0.42), mh = Math.round(mw * 0.27);
-      G.espelho = { x: mx - mw / 2, y: Math.round(Math.max(teto(mx) + mh * 0.7, 14 / CAB_DIV)), w: mw, h: mh };
-      G.lateral = deitado ? { x: 2, y: yD - h * 0.17, w: w * 0.085, h: h * 0.11 } : { x: 1, y: yD - h * 0.075, w: w * 0.14, h: w * 0.085 };
+      G.clima = { x: Md.x + pad, y: R.y + R.h + pad * 0.8, w: Md.w - 2 * pad, h: Math.max(12, Md.y + Md.h - pad - (R.y + R.h + pad * 0.8)) };
+      G.cambio = { x: (kx0 + kx1) / 2, y: Md.y + Md.h + r * 0.46 };   // bola do câmbio em ponto morto
+      G.passoH = { x: kw * 0.17, y: r * 0.13 };
+      // retrovisor de dentro: entre o placar (esquerda) e os botões de pausa/câmera (direita)
+      const mx = deitado ? w * 0.71 : w * 0.535, mw = Math.min(w * (deitado ? 0.2 : 0.34), h * 0.42), mh = Math.round(mw * 0.27);
+      G.espelho = { x: Math.round(mx - mw / 2), y: Math.round(G.teto(mx) + mh * 0.45), w: Math.round(mw), h: mh };
+      // retrovisor de fora: preso no canto de baixo da janela da porta, colado na coluna (visto por dentro do vidro)
+      const C = G.colE, lw = w * (deitado ? 0.115 : 0.2), lh = h * (deitado ? 0.13 : 0.055);
+      G.lateral = { x: Math.round(C.b0 - w * (deitado ? 0.045 : 0.03) - lw), y: Math.round(G.ySill - h * (deitado ? 0.035 : 0.02) - lh), w: Math.round(lw), h: Math.round(lh) };
+      // pedais no assoalho (embreagem, freio, acelerador)
+      G.yPedal = G.kb + r * 0.24;
+      G.pedais = [{ x: cx - r * 0.52, w: r * 0.2, h: r * 0.14, tipo: 'emb' }, { x: cx - r * 0.1, w: r * 0.22, h: r * 0.14, tipo: 'freio' }, { x: cx + r * 0.42, w: r * 0.14, h: r * 0.27, tipo: 'acel' }];
       return G;
     }
+    // borda de cima do painel (com a "corcova" do quadro de instrumentos)
+    function bordaPainel(G, x) {
+      const { cx, r, yD } = G, u = (x - cx) / (r * 1.0);
+      return yD - (Math.abs(u) < 1 ? r * 0.1 * Math.cos(u * Math.PI / 2) ** 0.7 : 0) + (x > G.kx1 ? (x - G.kx1) * 0.012 : 0);
+    }
+    function madeiraTex(P) {
+      // veio da madeira: faixas onduladas claras e escuras
+      return (x, y, lim) => { const v = Math.sin(y * 0.55 + Math.sin(x * 0.045 + y * 0.08) * 2.4 + x * 0.02); return v > 0.82 - lim * 0.25 ? P.madeira2 : v < -0.86 + lim * 0.2 ? P.madeira3 : P.madeira; };
+    }
     function fundoCabine(w, h, P) {
-      const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
-      const G = layoutCab(w, h), { cx, r, cy, yD, teto, s: sw, deitado, kx0, kx1 } = G;
-      // forro do teto: só uma faixa fina com o pontilhado do vidro embaixo
-      g.beginPath(); g.moveTo(-2, -2); g.lineTo(w + 2, -2); g.lineTo(w + 2, teto(w)); for (let x = w; x >= 0; x -= 2) g.lineTo(x, teto(x)); g.closePath(); g.fillStyle = css(P.forro); g.fill();
-      const fx = h * 0.018;
-      pontilhar(g, w, h, (mg) => { mg.beginPath(); for (let x = 0; x <= w; x += 2) (x ? mg.lineTo : mg.moveTo).call(mg, x, teto(x)); for (let x = w; x >= 0; x -= 2) mg.lineTo(x, teto(x) + fx); mg.closePath(); },
-        (x, y, lim) => (1 - (y - teto(x)) / fx) * 0.85 > lim ? P.escuro : null);
-      g.fillStyle = css(P.escuro); for (let x = 0; x < w; x++) g.fillRect(x, Math.round(teto(x)), 1, 1);
-      // haste e moldura do retrovisor de dentro (o vidro é desenhado a cada quadro, com o reflexo)
-      { const E = G.espelho, mx = E.x + E.w / 2;
-        g.fillStyle = css(P.fundo); g.fillRect(mx - 2, teto(mx), 4, E.y - teto(mx) + 2); g.fillRect(mx - 4, teto(mx), 8, 3);
-        rret(g, E.x - 3, E.y - 3, E.w + 6, E.h + 6, 4); g.fillStyle = css(P.escuro); g.fill();
-        g.fillStyle = css(P.brilho); g.fillRect(E.x - 1, E.y - 3, E.w + 2, 1); g.fillStyle = css(P.fundo); g.fillRect(E.x - 1, E.y + E.h + 2, E.w + 2, 1); }
-      // painel inteiro: degradê pontilhado, com a "corcova" do quadro de instrumentos
-      const bw = r * 0.98, bh = r * 0.1;
-      const borda = (x) => { const u = (x - cx) / bw; return yD - (Math.abs(u) < 1 ? bh * Math.cos(u * Math.PI / 2) ** 0.6 : 0); };
-      const altP = (h - yD) * 0.9;
-      pontilhar(g, w, h, (mg) => { mg.beginPath(); mg.moveTo(-2, borda(-2)); for (let x = 0; x <= w + 2; x += 1) mg.lineTo(x, borda(x)); mg.lineTo(w + 2, h + 2); mg.lineTo(-2, h + 2); mg.closePath(); },
-        (x, y, lim) => { const f = Math.max(0, Math.min(1, (y - borda(x)) / altP)); return f < 0.16 ? (f / 0.16 > lim ? P.medio : P.claro) : f < 0.5 ? ((f - 0.16) / 0.34 > lim ? P.escuro : P.medio) : ((f - 0.5) / 0.5 > lim ? P.fundo : P.escuro); });
-      for (let x = 0; x < w; x++) { const y = Math.round(borda(x)); g.fillStyle = css(P.brilho); g.fillRect(x, y, 1, 1); if (Math.abs(x - cx) > bw * 0.55 && (x % 7) < 5) { g.fillStyle = css(P.reflexo); g.fillRect(x, y, 1, 1); } }
-      // vinco do painel (linha da tampa do porta-luvas) indo pra direita
-      for (let x = Math.round(kx1); x < w; x++) { g.fillStyle = css(P.fundo); g.fillRect(x, Math.round(yD + (h - yD) * 0.18), 1, 1); }
-      // saídas de ar redondas: uma do lado do motorista (perto da porta) e uma do passageiro
-      const ventRedondo = (x, y, rr) => { g.beginPath(); g.arc(x, y, rr + 2, 0, Math.PI * 2); g.fillStyle = css(P.claro); g.fill(); g.beginPath(); g.arc(x, y, rr, 0, Math.PI * 2); g.fillStyle = css(P.fundo); g.fill();
-        g.fillStyle = css(P.medio); for (let k2 = -rr + 2; k2 < rr - 1; k2 += 2) { const lw = Math.sqrt(Math.max(0, rr * rr - k2 * k2)) * 0.85; g.fillRect(x - lw, y + k2, lw * 2, 1); }
-        g.fillStyle = css(P.brilho); g.fillRect(x - 1, y - rr + 1, 2, rr * 2 - 2); };
-      { const vr = Math.max(5, r * 0.13), vx = cx - r * 1.28, vy = yD + vr + 4; if (vx > vr + 4) ventRedondo(vx, vy, vr); if (!deitado || w - 6 > kx1 + vr * 2) ventRedondo(Math.min(w - vr - 3, kx1 + (w - kx1) * 0.6), vy, vr * 0.9); }
-      // quadro de instrumentos: fundo preto arredondado, com a borda da cobertura acesa
-      const qx0 = cx - r * 0.92, qx1 = cx + r * 0.92, qy0 = cy - r * 0.83, qy1 = cy - r * 0.06;
-      rret(g, qx0, qy0, qx1 - qx0, qy1 - qy0, r * 0.18); g.fillStyle = css(P.fundo); g.fill();
-      g.beginPath(); g.arc(cx, qy0 + r * 0.95, r * 1.02, Math.PI * 1.17, Math.PI * 1.83); g.strokeStyle = css(P.brilho); g.lineWidth = 1.5; g.stroke();
+      const M = CAB_M, W = w + 2 * M, H = h + 2 * M;
+      const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.translate(M, M);
+      const G = layoutCab(w, h), { cx, r, cy, yD, teto, deitado, kx0, kx1, ySill } = G, C = G.colE;
+      const pont = (caminho, cor) => { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); pontilhar(g, W, H, M, caminho, cor); g.restore(); };
+      const borda = (x) => bordaPainel(G, x);
+      // ---- teto (forro cinza claro) com a faixa pontilhada preta do para-brisa embaixo ----
+      pont((mg) => { mg.beginPath(); mg.moveTo(-M - 2, -M - 2); mg.lineTo(w + M + 2, -M - 2); for (let x = w + M + 2; x >= -M - 2; x -= 2) mg.lineTo(x, teto(x)); mg.closePath(); },
+        (x, y, lim) => { const f = (y + M) / (teto(x) + M); return f > 0.8 ? (lim < 0.5 ? P.forro2 : P.forro) : f < 0.3 ? (lim < 0.4 ? P.forro3 : P.forro) : P.forro; });
+      g.fillStyle = css(P.forro2); for (let x = -M; x < w + M; x++) g.fillRect(x, Math.round(teto(x)), 1, 1);
+      { const fx = Math.max(4, h * 0.016);
+        pont((mg) => { mg.beginPath(); for (let x = -M; x <= w + M; x += 2) (x > -M ? mg.lineTo : mg.moveTo).call(mg, x, teto(x) + 1); for (let x = w + M; x >= -M; x -= 2) mg.lineTo(x, teto(x) + 1 + fx); mg.closePath(); },
+          (x, y, lim) => (1 - (y - teto(x)) / fx) * 0.95 > lim ? P.fundo : null); }
+      // ---- colunas do para-brisa (forradas de tecido) ----
+      const coluna = (K, yBase) => {
+        pont((mg) => poli(mg, [[K.t0, -M - 2], [K.t1, -M - 2], [K.b1, borda(K.b1) + 1], [K.b0, yBase]]),
+          (x, y, lim) => { const u = (x - (K.t0 + (K.b0 - K.t0) * (y / yBase))) / Math.max(1, (K.t1 - K.t0)); return u > 0.78 ? (lim < 0.6 ? P.forro : P.forro2) : u < 0.2 ? (lim < 0.5 ? P.claro : P.forro2) : P.forro2; });
+        g.strokeStyle = css(P.forro3); g.lineWidth = 1; g.beginPath(); g.moveTo(K.t1, -M); g.lineTo(K.b1, borda(K.b1)); g.stroke();
+      };
+      // ---- porta do motorista (embaixo do parapeito) e o retrovisor de fora (o vidro com reflexo é desenhado a cada quadro) ----
+      const yFim = h + M + 2;
+      { const L = G.lateral;
+        // carcaça do espelho, o braço e a "velinha" preta (triângulo) onde ele prende, no canto da janela
+        poli(g, [[C.b0 + 1, ySill], [C.b0 - w * 0.075, ySill], [C.b0 - w * 0.012, ySill - h * (deitado ? 0.1 : 0.05)]]); g.fillStyle = css(P.fundo); g.fill();
+        g.fillStyle = css(P.escuro); g.fillRect(L.x + L.w - 2, L.y + L.h * 0.55, Math.max(4, C.b0 - w * 0.03 - (L.x + L.w) + 4), Math.max(3, L.h * 0.22));
+        rret(g, L.x - 3, L.y - 3, L.w + 7, L.h + 7, Math.min(9, L.h * 0.45)); g.fillStyle = css(P.escuro); g.fill();
+        rret(g, L.x - 2, L.y - 2, L.w + 4, L.h + 4, Math.min(8, L.h * 0.4)); g.fillStyle = css(P.fundo); g.fill();
+        g.fillStyle = css(P.claro); g.fillRect(L.x + 2, L.y - 3, L.w - 4, 1); }
+      // painel inteiro (por baixo de tudo): degradê pontilhado, mais claro em cima (reflexo do céu)
+      const yTopo = (x) => Math.min(borda(x), ySill);
+      pont((mg) => { mg.beginPath(); mg.moveTo(C.b1, borda(C.b1)); for (let x = Math.floor(C.b1); x <= w + M + 2; x += 1) mg.lineTo(x, borda(x)); mg.lineTo(w + M + 2, yFim); mg.lineTo(G.portaX(yFim) - 2, yFim); mg.lineTo(G.portaX(ySill) - 2, ySill); mg.closePath(); },
+        (x, y, lim) => { const f = (y - borda(x)) / Math.max(1, h - yD); return f < 0.04 ? (f / 0.04 > lim ? P.medio : P.claro) : f < 0.16 ? ((f - 0.04) / 0.12 > lim ? P.escuro : P.medio) : f < 0.7 ? P.escuro : ((f - 0.7) / 0.3 > lim ? P.fundo : P.escuro); });
+      for (let x = Math.floor(C.b1); x < w + M; x++) { const y = Math.round(borda(x)); g.fillStyle = css(P.brilho); g.fillRect(x, y, 1, 1); if (Math.abs(x - cx) > r * 1.1 && (x % 9) < 6) { g.fillStyle = css(P.claro); g.fillRect(x, y + 1, 1, 1); } }
+      // assoalho (embaixo do painel, entre a porta e o console) e a coluna de direção
+      if (G.kb < h + M) {
+        pont((mg) => { mg.beginPath(); mg.moveTo(G.portaX(G.kb) + 2, G.kb); mg.lineTo(kx0 - r * 0.06, G.kb); mg.lineTo(kx0 - r * 0.12, yFim); mg.lineTo(G.portaX(yFim) + 2, yFim); mg.closePath(); },
+          (x, y, lim) => ((y - G.kb) / (r * 0.6)) > lim + 0.4 ? P.escuro : P.fundo);
+        g.fillStyle = css(P.claro); g.fillRect(G.portaX(G.kb) + 2, Math.round(G.kb), kx0 - r * 0.06 - G.portaX(G.kb) - 2, 1);
+      }
+      poli(g, [[cx - r * 0.2, cy], [cx + r * 0.2, cy], [cx + r * 0.26, G.kb + r * 0.06], [cx - r * 0.26, G.kb + r * 0.06]]); g.fillStyle = css(P.escuro); g.fill();
+      g.fillStyle = css(P.medio); g.fillRect(cx - r * 0.2, cy, 1, G.kb - cy);
+      // saída de ar do motorista (cantos arredondados, aletas) e o botão do farol embaixo dela
+      const vent = (V, aletasVert) => {
+        rret(g, V.x - 2, V.y - 2, V.w + 4, V.h + 4, Math.min(6, V.h * 0.35)); g.fillStyle = css(P.claro); g.fill();
+        rret(g, V.x, V.y, V.w, V.h, Math.min(5, V.h * 0.3)); g.fillStyle = css(P.fundo); g.fill();
+        g.fillStyle = css(P.medio); if (aletasVert) for (let k2 = 3; k2 < V.w - 2; k2 += 3) g.fillRect(V.x + k2, V.y + 2, 1, V.h - 4); else for (let k2 = 2; k2 < V.h - 1; k2 += 2) g.fillRect(V.x + 2, V.y + k2, V.w - 4, 1);
+        g.fillStyle = css(P.brilho); g.fillRect(V.x + V.w * 0.45, V.y + 1, 2, V.h - 2);
+      };
+      if (G.ventE.x + G.ventE.w > C.b1 + 2) vent(G.ventE, false);
+      { const F = G.farol; g.beginPath(); g.arc(F.x, F.y, F.r + 2, 0, Math.PI * 2); g.fillStyle = css(P.alu2); g.fill(); g.beginPath(); g.arc(F.x, F.y, F.r, 0, Math.PI * 2); g.fillStyle = css(P.escuro); g.fill();
+        g.fillStyle = css(P.alu); g.fillRect(Math.round(F.x - 1), Math.round(F.y - F.r + 1), 2, Math.round(F.r)); for (let i = 0; i < 4; i++) { const a = -Math.PI * 0.9 + i * 0.5; g.fillStyle = css(i === 3 ? P.verde : P.numeroEsc); g.fillRect(Math.round(F.x + Math.cos(a) * (F.r + 4)), Math.round(F.y + Math.sin(a) * (F.r + 4)), 1, 1); } }
+      // ---- capuz do quadro de instrumentos e o quadro (dois relógios grandes com aro cromado, igual ao do Golf) ----
+      pont((mg) => { mg.beginPath(); mg.moveTo(cx - r * 0.98, yD + r * 0.05); for (let k2 = 0; k2 <= 24; k2++) { const u = -1 + k2 / 12, x = cx + u * r * 0.98; mg.lineTo(x, yD - r * 0.12 * Math.cos(u * Math.PI / 2) ** 0.6 - r * 0.02); } mg.lineTo(cx + r * 0.98, yD + r * 0.05); mg.lineTo(cx + r * 0.9, cy - r * 0.15); mg.lineTo(cx - r * 0.9, cy - r * 0.15); mg.closePath(); },
+        (x, y, lim) => ((y - (yD - r * 0.14)) / (r * 0.2)) > lim ? P.escuro : P.medio);
+      g.strokeStyle = css(P.brilho); g.lineWidth = 1; g.beginPath(); for (let k2 = 0; k2 <= 24; k2++) { const u = -1 + k2 / 12, x = cx + u * r * 0.98, y = yD - r * 0.12 * Math.cos(u * Math.PI / 2) ** 0.6 - r * 0.02; (k2 ? g.lineTo : g.moveTo).call(g, x, y); } g.stroke();
+      rret(g, cx - r * 0.87, cy - r * 0.92, r * 1.74, r * 0.74, r * 0.2); g.fillStyle = css(P.fundo); g.fill();
       for (const R of G.relogios) {
+        g.beginPath(); g.arc(R.x, R.y, R.r + 2.5, 0, Math.PI * 2); g.fillStyle = css(P.alu2); g.fill();
+        g.beginPath(); g.arc(R.x, R.y, R.r + 1.5, Math.PI * 1.05, Math.PI * 1.95); g.strokeStyle = css(P.alu); g.lineWidth = 1.5; g.stroke();
         g.beginPath(); g.arc(R.x, R.y, R.r, 0, Math.PI * 2); g.fillStyle = css(P.fundo); g.fill();
-        g.beginPath(); g.arc(R.x, R.y, R.r, 0, Math.PI * 2); g.strokeStyle = css(P.laranjaEsc); g.lineWidth = 1.2; g.stroke();
         for (let i = 0; i <= R.max; i++) {
-          const a = Math.PI * 0.75 + Math.PI * 1.5 * i / R.max, mai = i % R.passo === 0, vm = i >= R.verm, r0 = R.r * (mai ? 0.68 : 0.8), r1 = R.r * 0.9;
-          g.strokeStyle = css(vm ? P.verm : mai ? P.laranja : P.laranjaEsc); g.lineWidth = mai ? 1.6 : 1;
+          const a = Math.PI * 0.75 + Math.PI * 1.5 * i / R.max, mai = i % R.menor === 0, num = i % R.passo === 0, vm = i >= R.verm;
+          const r0 = R.r * (num ? 0.7 : mai ? 0.8 : 0.86), r1 = R.r * 0.93;
+          g.strokeStyle = css(vm ? P.verm : num ? P.numero : P.numeroEsc); g.lineWidth = num ? 1.5 : 1;
           g.beginPath(); g.moveTo(R.x + Math.cos(a) * r0, R.y + Math.sin(a) * r0); g.lineTo(R.x + Math.cos(a) * r1, R.y + Math.sin(a) * r1); g.stroke();
-          // números: velocidade de 30 em 30 (0..240) e giro de 1 em 1 (0..9 mil)
-          const vel = R.max === 26, rot = vel ? (i % 6 === 0 && i <= 24) : i % 2 === 0;
-          if (rot) { const t = String(vel ? i * 10 : i), lw = t.length * 4 - 1, rl = R.r * (vel ? 0.47 : 0.5); textoPx(g, t, Math.round(R.x + Math.cos(a) * rl - lw / 2), Math.round(R.y + Math.sin(a) * rl - 2.5), vm ? P.verm : P.laranja, 1); }
+          if (num) { const t = String(R.vel ? i * 10 : i / 2), lw = t.length * 4 - 1, rl = R.r * (R.vel ? 0.5 : 0.55); textoPx(g, t, Math.round(R.x + Math.cos(a) * rl - lw / 2), Math.round(R.y + Math.sin(a) * rl - 2.5), vm ? P.verm : P.numero, 1); }
         }
+        if (R.r > 22) { const t = R.vel ? 'KM/H' : 'RPM'; textoPx(g, t, Math.round(R.x - (t.length * 4 - 1) / 2), Math.round(R.y + R.r * 0.42), P.numeroEsc, 1); }
       }
-      for (const R of G.pequenos) {
-        g.beginPath(); g.arc(R.x, R.y, R.r, 0, Math.PI * 2); g.fillStyle = css(P.fundo); g.fill(); g.strokeStyle = css(P.laranjaEsc); g.lineWidth = 1; g.stroke();
-        for (let i = 0; i <= 4; i++) { const a = Math.PI * 1.1 + Math.PI * 0.8 * i / 4; g.fillStyle = css(i === 4 && R === G.pequenos[1] ? P.verm : P.laranja); g.fillRect(Math.round(R.x + Math.cos(a) * R.r * 0.72), Math.round(R.y + Math.sin(a) * R.r * 0.72), 1, 1); }
+      for (const [i, R] of G.pequenos.entries()) {
+        g.beginPath(); g.arc(R.x, R.y, R.r + 1.5, 0, Math.PI * 2); g.fillStyle = css(P.alu2); g.fill(); g.beginPath(); g.arc(R.x, R.y, R.r, 0, Math.PI * 2); g.fillStyle = css(P.fundo); g.fill();
+        for (let k2 = 0; k2 <= 4; k2++) { const a = Math.PI * 1.1 + Math.PI * 0.8 * k2 / 4; g.fillStyle = css(k2 === (i ? 4 : 0) ? P.verm : P.numero); g.fillRect(Math.round(R.x + Math.cos(a) * R.r * 0.72), Math.round(R.y + Math.sin(a) * R.r * 0.72), 1, 1); }
       }
-      { const lw = r * 0.26, lh = Math.max(8, r * 0.13); rret(g, cx - lw / 2, G.relogios[0].y + r * 0.08, lw, lh, 2); g.fillStyle = css(P.lcdFundo); g.fill(); }
-      // console do meio
-      { const kw = kx1 - kx0, cyb = G.clima.y + G.clima.h + 4, ww = kw * 0.1;
-        const contornoK = (gg, enc) => { gg.beginPath(); gg.moveTo(kx0 + 5, yD + 2); gg.lineTo(kx1 - 5, yD + 2); gg.quadraticCurveTo(kx1, yD + 2, kx1, yD + 8);
-          gg.lineTo(kx1, cyb); gg.bezierCurveTo(kx1, cyb + (h - cyb) * 0.3, kx1 - ww - enc, cyb + (h - cyb) * 0.35, kx1 - ww - enc, cyb + (h - cyb) * 0.6); gg.lineTo(kx1 - ww * 0.6 - enc, h + 2);
-          gg.lineTo(kx0 + ww * 0.6 + enc, h + 2); gg.lineTo(kx0 + ww + enc, cyb + (h - cyb) * 0.6); gg.bezierCurveTo(kx0 + ww + enc, cyb + (h - cyb) * 0.35, kx0, cyb + (h - cyb) * 0.3, kx0, cyb);
-          gg.lineTo(kx0, yD + 8); gg.quadraticCurveTo(kx0, yD + 2, kx0 + 5, yD + 2); gg.closePath(); };
-        contornoK(g, 0); g.fillStyle = css(P.fundo); g.fill();
-        contornoK(g, 2); g.fillStyle = css(P.escuro); g.fill();
-        g.strokeStyle = css(P.brilho); g.lineWidth = 1; contornoK(g, 1); g.stroke();   // filete de luz contornando o console
-        g.fillStyle = css(P.medio); g.fillRect(kx0 + 3, yD + 4, 1, cyb - yD - 6); g.fillStyle = css(P.reflexo); g.fillRect(kx0 + 6, yD + 2, kw - 12, 1);
-        // saídas de ar retangulares com o pisca-alerta no meio
+      { const L = G.lcd; rret(g, L.x - 1, L.y - 1, L.w + 2, L.h + 2, 2); g.fillStyle = css(P.medio); g.fill(); g.fillStyle = css(P.lcdFundo); g.fillRect(L.x, L.y, L.w, L.h); }
+      // ---- console do meio: saídas de ar com o pisca-alerta, moldura de MADEIRA com o rádio e o ar-condicionado, câmbio com coifa ----
+      { const kw = kx1 - kx0, Md = G.madeira, yBase = Md.y + Md.h;
+        // corpo do console (desce até o túnel)
+        poli(g, [[kx0, yD + r * 0.06], [kx1, yD + r * 0.06], [kx1, yBase], [kx1 - kw * 0.12, yFim], [kx0 + kw * 0.12, yFim], [kx0, yBase]]); g.fillStyle = css(P.escuro); g.fill();
+        g.fillStyle = css(P.claro); g.fillRect(kx0, Math.round(yD + r * 0.06), kw, 1);
         const V = G.vents, vw = V.w * 0.4;
-        for (const vx of [V.x, V.x + V.w - vw]) {
-          rret(g, vx - 1, V.y - 1, vw + 2, V.h + 2, 2); g.fillStyle = css(P.claro); g.fill();
-          g.fillStyle = css(P.fundo); g.fillRect(vx, V.y, vw, V.h);
-          g.fillStyle = css(P.medio); for (let k2 = 2; k2 < V.h - 1; k2 += 2) g.fillRect(vx + 1, V.y + k2, vw - 2, 1);
-          g.fillStyle = css(P.brilho); g.fillRect(vx + vw * 0.42, V.y + 1, 2, V.h - 2);
-        }
-        { const hx = V.x + V.w / 2, hy = V.y + V.h / 2, hs = Math.min(V.h * 0.5, V.w * 0.08);
+        for (const vx of [V.x, V.x + V.w - vw]) vent({ x: vx, y: V.y, w: vw, h: V.h }, false);
+        { const hx = V.x + V.w / 2, hy = V.y + V.h / 2, hs = Math.min(V.h * 0.42, V.w * 0.07);
           rret(g, hx - hs - 2, hy - hs - 2, hs * 2 + 4, hs * 2 + 4, 2); g.fillStyle = css(P.fundo); g.fill();
-          g.beginPath(); g.moveTo(hx, hy - hs); g.lineTo(hx + hs, hy + hs * 0.8); g.lineTo(hx - hs, hy + hs * 0.8); g.closePath(); g.strokeStyle = css(P.verm); g.lineWidth = 1.4; g.stroke(); }
-        // rádio: moldura com borda clara, visor grande, visor do relógio, botões de memória e os 2 botões giratórios
+          g.beginPath(); g.moveTo(hx, hy - hs); g.lineTo(hx + hs, hy + hs * 0.8); g.lineTo(hx - hs, hy + hs * 0.8); g.closePath(); g.strokeStyle = css(P.verm); g.lineWidth = 1.3; g.stroke(); }
+        // moldura de madeira (com veio) e a borda escura em volta
+        rret(g, Md.x - 1, Md.y - 1, Md.w + 2, Md.h + 2, Math.min(7, kw * 0.06)); g.fillStyle = css(P.fundo); g.fill();
+        pont((mg) => rret(mg, Md.x, Md.y, Md.w, Md.h, Math.min(6, kw * 0.05)), madeiraTex(P));
+        g.fillStyle = css(P.madeira2); g.fillRect(Md.x + 3, Md.y, Md.w - 6, 1);
+        // rádio
         const Rd = G.radio;
-        rret(g, Rd.x - 1, Rd.y - 1, Rd.w + 2, Rd.h + 2, 4); g.fillStyle = css(P.claro); g.fill();
-        rret(g, Rd.x, Rd.y, Rd.w, Rd.h, 3); g.fillStyle = css(P.fundo); g.fill();
+        rret(g, Rd.x - 1, Rd.y - 1, Rd.w + 2, Rd.h + 2, 3); g.fillStyle = css(P.madeira3); g.fill();
+        rret(g, Rd.x, Rd.y, Rd.w, Rd.h, 2); g.fillStyle = css(P.fundo); g.fill();
         g.fillStyle = css(P.medio); g.fillRect(Rd.x + 3, Rd.y + Rd.h - 2, Rd.w - 6, 1);
         for (const L of [G.lcdR, G.relogioR]) { rret(g, L.x - 1, L.y - 1, L.w + 2, L.h + 2, 2); g.fillStyle = css(P.escuro); g.fill(); g.fillStyle = css(P.lcdFundo); g.fillRect(L.x, L.y, L.w, L.h); }
         const B = G.botoesR, nb = 6, bwid = (B.w - (nb - 1) * 2) / nb;
         for (let i = 0; i < nb; i++) { const bx = B.x + i * (bwid + 2); rret(g, bx, B.y, bwid, B.h, 1); g.fillStyle = css(P.escuro); g.fill(); g.fillStyle = css(P.claro); g.fillRect(bx + 1, B.y, bwid - 2, 1); if (B.h >= 5 && bwid >= 5) textoPx(g, String(i + 1), bx + bwid / 2 - 1, B.y + (B.h - 5) / 2, P.claro, 1); }
         const K = G.knobsR;
-        for (const kx of [K.x0, K.x1]) { g.beginPath(); g.arc(kx, K.y, K.r + 1.5, 0, Math.PI * 2); g.fillStyle = css(P.claro); g.fill(); g.beginPath(); g.arc(kx, K.y, K.r, 0, Math.PI * 2); g.fillStyle = css(P.escuro); g.fill(); for (let a = 0; a < 12; a++) { const aa = a / 12 * Math.PI * 2; g.fillStyle = css(P.medio); g.fillRect(Math.round(kx + Math.cos(aa) * K.r * 0.8), Math.round(K.y + Math.sin(aa) * K.r * 0.8), 1, 1); } }
-        // ar-condicionado: 3 botões giratórios (temperatura azul→vermelho, ventilador, direção) e as teclas A/C
-        const C = G.clima; rret(g, C.x, C.y, C.w, C.h, 3); g.fillStyle = css(P.fundo); g.fill(); g.fillStyle = css(P.medio); g.fillRect(C.x + 2, C.y, C.w - 4, 1);
-        const rr = Math.min(C.h * 0.36, C.w * 0.1);
-        [0.17, 0.5, 0.83].forEach((fx2, i) => { const xx = C.x + C.w * fx2, yy = C.y + C.h * 0.5;
-          if (i === 0) { g.beginPath(); g.arc(xx, yy, rr + 2.5, Math.PI * 0.75, Math.PI * 1.5); g.strokeStyle = css(P.claro); g.lineWidth = 1.5; g.stroke(); g.beginPath(); g.arc(xx, yy, rr + 2.5, Math.PI * 1.5, Math.PI * 2.25); g.strokeStyle = css(P.verm); g.stroke(); }
-          g.beginPath(); g.arc(xx, yy, rr, 0, Math.PI * 2); g.fillStyle = css(P.escuro); g.fill(); g.strokeStyle = css(P.claro); g.lineWidth = 1; g.stroke();
-          g.strokeStyle = css(P.brilho); g.beginPath(); g.moveTo(xx, yy); g.lineTo(xx + Math.cos(-Math.PI / 2 + (i - 1) * 0.7) * rr * 0.8, yy + Math.sin(-Math.PI / 2 + (i - 1) * 0.7) * rr * 0.8); g.stroke(); });
-        for (const fx2 of [0.33, 0.66]) { rret(g, C.x + C.w * fx2 - 4, C.y + C.h * 0.62, 8, Math.max(3, C.h * 0.22), 1); g.fillStyle = css(P.escuro); g.fill(); g.fillStyle = css(P.verde); g.fillRect(C.x + C.w * fx2 - 1, C.y + C.h * 0.62 + 1, 2, 1); } }
-      // painel de baixo do console: botão de partida, tomadas, porta-celular e o câmbio
-      { const kw = kx1 - kx0, C = G.clima, y0 = C.y + C.h + 6, xm = (kx0 + kx1) / 2, ww = kw * 0.1;
-        if (h - y0 > 30) {
-          g.fillStyle = css(P.medio); g.fillRect(kx0 + ww + 6, y0 + 2, kw - 2 * ww - 12, 1);
-          const sr = Math.max(4, kw * 0.07), sx2 = kx0 + kw * 0.28, sy = y0 + sr + 6;
-          g.beginPath(); g.arc(sx2, sy, sr + 1.5, 0, Math.PI * 2); g.fillStyle = css(P.verm); g.fill(); g.beginPath(); g.arc(sx2, sy, sr, 0, Math.PI * 2); g.fillStyle = css(P.fundo); g.fill();
-          if (sr >= 6) textoPx(g, 'ST', sx2 - 3, sy - 2, P.claro, 1); else { g.fillStyle = css(P.claro); g.fillRect(Math.round(sx2 - 1), Math.round(sy - 1), 2, 2); }
-          for (let k2 = 0; k2 < 2; k2++) { const ux = kx0 + kw * (0.52 + k2 * 0.16), uy = sy - 3; rret(g, ux, uy, kw * 0.11, 6, 1); g.fillStyle = css(P.fundo); g.fill(); g.fillStyle = css(P.medio); g.fillRect(ux + 2, uy + 2, kw * 0.11 - 4, 2); }
-          const ty = sy + sr + 6, th = Math.min(h - ty - 10, kw * 0.32);
-          if (th > 8) { rret(g, kx0 + ww + 8, ty, kw - 2 * ww - 16, th, 4); g.fillStyle = css(P.fundo); g.fill(); g.fillStyle = css(P.medio); for (let k2 = 3; k2 < th - 2; k2 += 3) g.fillRect(kx0 + ww + 12, ty + k2, kw - 2 * ww - 24, 1); g.fillStyle = css(P.brilho); g.fillRect(kx0 + ww + 10, ty, kw - 2 * ww - 20, 1); }
-          const gy = ty + Math.max(th, 0) + 10;
-          if (h - gy > 10) { g.beginPath(); g.ellipse(xm, gy + 12, kw * 0.2, 9, 0, Math.PI, 0); g.fillStyle = css(P.fundo); g.fill();   // coifa do câmbio
-            g.fillStyle = css(P.medio); g.fillRect(xm - 2, gy, 4, 12); rret(g, xm - kw * 0.09, gy - 9, kw * 0.18, 12, 5); g.fillStyle = css(P.claro); g.fill(); g.fillStyle = css(P.brilho); g.fillRect(xm - kw * 0.06, gy - 8, kw * 0.12, 1); }
-        } }
-      // porta do motorista (esquerda): forro, apoio de braço aceso e a maçaneta
-      { const px1 = cx - r * 1.12;
-        if (px1 > 8) { g.beginPath(); g.moveTo(-2, yD + h * 0.03); g.lineTo(px1 - 6, yD + h * 0.05); g.lineTo(px1 - (deitado ? 14 : 8), h + 2); g.lineTo(-2, h + 2); g.closePath(); g.fillStyle = css(P.escuro); g.fill();
-          g.fillStyle = css(P.medio); g.fillRect(px1 - 7, yD + h * 0.05, 1, h);
-          const ay = yD + (h - yD) * (deitado ? 0.5 : 0.4); g.fillStyle = css(P.medio); g.fillRect(0, ay, px1 - 10, Math.max(4, h * 0.012)); g.fillStyle = css(P.brilho); g.fillRect(0, ay, px1 - 10, 1);
-          const mx2 = px1 * 0.45, my2 = yD + (h - yD) * 0.22; rret(g, mx2 - px1 * 0.22, my2, px1 * 0.44, Math.max(5, h * 0.016), 2); g.fillStyle = css(P.fundo); g.fill(); g.fillStyle = css(P.claro); g.fillRect(mx2 - px1 * 0.18, my2 + 1, px1 * 0.3, 1); } }
-      // colunas do para-brisa bem fininhas (só a borda, com a luz ciano por dentro)
-      { const pa = deitado ? w * 0.06 : w * 0.05, pb = deitado ? w * 0.025 : w * 0.018;
-        g.beginPath(); g.moveTo(-2, teto(0) - 2); g.lineTo(pa, teto(pa)); g.lineTo(pb + 2, borda(pb)); g.lineTo(-2, borda(0) + 2); g.closePath(); g.fillStyle = css(P.fundo); g.fill();
-        g.strokeStyle = css(P.brilho); g.lineWidth = 1.2; g.beginPath(); g.moveTo(pa, teto(pa)); g.lineTo(pb + 2, borda(pb)); g.stroke();
-        const qa = w - pa * 0.7, qb = w - pb * 0.8;
-        g.beginPath(); g.moveTo(qa, teto(qa)); g.lineTo(w + 2, teto(w) - 2); g.lineTo(w + 2, borda(w) + 2); g.lineTo(qb, borda(qb)); g.closePath(); g.fillStyle = css(P.fundo); g.fill();
-        g.strokeStyle = css(P.medio); g.beginPath(); g.moveTo(qa, teto(qa)); g.lineTo(qb, borda(qb)); g.stroke(); }
-      // retrovisor de fora (carcaça; o vidro com reflexo é desenhado a cada quadro)
-      { const L = G.lateral; rret(g, L.x - 3, L.y - 3, L.w + 5, L.h + 6, Math.min(8, L.h * 0.4)); g.fillStyle = css(P.escuro); g.fill();
-        g.fillStyle = css(P.brilho); g.fillRect(L.x, L.y - 3, L.w - 2, 1); g.fillStyle = css(P.fundo); g.fillRect(L.x + L.w + 1, L.y + L.h * 0.3, 3, L.h * 0.6); }
+        for (const kx of [K.x0, K.x1]) { g.beginPath(); g.arc(kx, K.y, K.r + 1.5, 0, Math.PI * 2); g.fillStyle = css(P.alu2); g.fill(); g.beginPath(); g.arc(kx, K.y, K.r, 0, Math.PI * 2); g.fillStyle = css(P.escuro); g.fill(); }
+        // ar-condicionado: 3 botões giratórios (temperatura azul→vermelho, ventilador, direção)
+        const Cc = G.clima; rret(g, Cc.x, Cc.y, Cc.w, Cc.h, 3); g.fillStyle = css(P.fundo); g.fill();
+        const rr2 = Math.max(3, Math.min(Cc.h * 0.36, Cc.w * 0.11));
+        [0.18, 0.5, 0.82].forEach((fx2, i) => { const xx = Cc.x + Cc.w * fx2, yy = Cc.y + Cc.h * 0.5;
+          if (i === 0) { g.beginPath(); g.arc(xx, yy, rr2 + 2.5, Math.PI * 0.75, Math.PI * 1.5); g.strokeStyle = css(P.azul); g.lineWidth = 1.5; g.stroke(); g.beginPath(); g.arc(xx, yy, rr2 + 2.5, Math.PI * 1.5, Math.PI * 2.25); g.strokeStyle = css(P.verm); g.stroke(); }
+          g.beginPath(); g.arc(xx, yy, rr2 + 1, 0, Math.PI * 2); g.fillStyle = css(P.alu2); g.fill(); g.beginPath(); g.arc(xx, yy, rr2, 0, Math.PI * 2); g.fillStyle = css(P.escuro); g.fill();
+          g.strokeStyle = css(P.alu); g.lineWidth = 1; g.beginPath(); g.moveTo(xx, yy); g.lineTo(xx + Math.cos(-Math.PI / 2 + (i - 1) * 0.7) * rr2 * 0.85, yy + Math.sin(-Math.PI / 2 + (i - 1) * 0.7) * rr2 * 0.85); g.stroke(); });
+        // anel de alumínio e a coifa de couro do câmbio (a alavanca e a bola são desenhadas a cada quadro: elas mexem)
+        const Cb = G.cambio, ew = kw * 0.36, eh = r * 0.2;
+        g.beginPath(); g.ellipse(Cb.x, Cb.y + r * 0.2, ew + 3, eh + 2, 0, 0, Math.PI * 2); g.fillStyle = css(P.alu2); g.fill();
+        g.beginPath(); g.ellipse(Cb.x, Cb.y + r * 0.2, ew, eh, 0, 0, Math.PI * 2); g.fillStyle = css(P.escuro); g.fill();
+        g.strokeStyle = css(P.fundo); g.lineWidth = 1; for (let i = 0; i < 7; i++) { const a = Math.PI * (0.1 + i * 0.13); g.beginPath(); g.moveTo(Cb.x + Math.cos(a) * ew * 0.25, Cb.y + r * 0.2 - eh * 0.1); g.lineTo(Cb.x + Math.cos(a) * ew * 0.92, Cb.y + r * 0.2 + Math.sin(a) * eh * 0.85); g.stroke(); }
+        g.fillStyle = css(P.alu); g.fillRect(Math.round(Cb.x - ew * 0.6), Math.round(Cb.y + r * 0.2 - eh - 2), Math.round(ew * 1.2), 1);
+      }
+      // ---- painel do passageiro: saída de ar no canto e a linha do porta-luvas ----
+      if (deitado) {
+        const vx = kx1 + (w - kx1) * 0.45, vw = Math.min(r * 0.3, (w - kx1) * 0.4);
+        if (vx + vw < w + M) vent({ x: vx, y: yD + r * 0.12, w: vw, h: r * 0.22 }, false);
+        g.fillStyle = css(P.fundo); for (let x = Math.round(kx1 + 4); x < w + M; x++) g.fillRect(x, Math.round(yD + r * 0.62 + (x - kx1) * 0.03), 1, 1);
+      }
+      // ---- bancos de tecido azul (o do passageiro aparece embaixo à direita, a lateral do seu embaixo à esquerda) ----
+      const tecido = (x, y, lim) => ((x * 7 + y * 13) % 11 === 0 ? P.banco3 : ((x + y) & 3) === 0 && lim < 0.5 ? P.banco2 : P.banco);
+      if (deitado) pont((mg) => { mg.beginPath(); mg.moveTo(kx1 + w * 0.02, yFim); mg.quadraticCurveTo(kx1 + w * 0.04, h * 0.86, kx1 + w * 0.1, h * 0.85); mg.lineTo(w + M + 2, h * 0.84); mg.lineTo(w + M + 2, yFim); mg.closePath(); }, tecido);
+      pont((mg) => { mg.beginPath(); mg.moveTo(-M - 2, h * 0.93); mg.quadraticCurveTo(C.b0 * 0.6, h * 0.9, C.b0 + w * 0.05, h * 0.96); mg.lineTo(C.b0 + w * 0.08, yFim); mg.lineTo(-M - 2, yFim); mg.closePath(); }, tecido);
+      // ---- porta: parapeito, maçaneta cromada, faixa de MADEIRA com os botões do vidro, forro e alto-falante ----
+      { const xF = G.portaX;
+        pont((mg) => { mg.beginPath(); mg.moveTo(-M - 2, ySill); mg.lineTo(xF(ySill), ySill); mg.lineTo(xF(yFim), yFim); mg.lineTo(-M - 2, yFim); mg.closePath(); },
+          (x, y, lim) => { const f = (y - ySill) / Math.max(1, h - ySill); return f < 0.06 ? (lim < 0.5 ? P.claro : P.medio) : f < 0.12 ? P.escuro : ((x + y * 2) % 5 === 0 && lim < 0.3 ? P.fundo : P.escuro); });
+        g.fillStyle = css(P.brilho); g.fillRect(-M, Math.round(ySill), xF(ySill) + M, 1);
+        const yM = ySill + (h - ySill) * 0.18, xm = xF(yM) - w * (deitado ? 0.07 : 0.04);
+        if (xm > -M) { rret(g, xm - w * 0.05, yM, w * 0.06, Math.max(4, h * 0.016), 2); g.fillStyle = css(P.fundo); g.fill(); g.fillStyle = css(P.alu); g.fillRect(Math.round(xm - w * 0.045), Math.round(yM + 1), Math.round(w * 0.045), 2); g.fillStyle = css(P.reflexo); g.fillRect(Math.round(xm - w * 0.04), Math.round(yM + 1), Math.round(w * 0.015), 1); }
+        const yW = ySill + (h - ySill) * 0.38, hW = Math.max(6, (h - ySill) * 0.1), xW = xF(yW + hW) - 3;
+        pont((mg) => { mg.beginPath(); mg.moveTo(-M - 2, yW); mg.lineTo(xF(yW) - 3, yW); mg.lineTo(xW, yW + hW); mg.lineTo(-M - 2, yW + hW); mg.closePath(); }, madeiraTex(P));
+        g.fillStyle = css(P.madeira2); g.fillRect(-M, Math.round(yW), xF(yW) - 3 + M, 1);
+        for (let i = 0; i < 2; i++) { const bx = xW - w * (0.05 + i * 0.035); if (bx > -M) { rret(g, bx, yW + hW * 0.25, w * 0.022, hW * 0.5, 1); g.fillStyle = css(P.fundo); g.fill(); g.fillStyle = css(P.alu2); g.fillRect(Math.round(bx + 1), Math.round(yW + hW * 0.25 + 1), Math.round(w * 0.022 - 2), 1); } }
+        const yAF = ySill + (h - ySill) * 0.62; g.fillStyle = css(P.fundo); for (let yy = 0; yy < 5; yy++) for (let xx = 0; xx < 7; xx++) { const px2 = xF(yAF) - w * 0.1 + xx * 3 + (yy % 2) * 1.5; if (px2 < xF(yAF + yy * 3) - 4) g.fillRect(Math.round(px2), Math.round(yAF + yy * 3), 1, 1); }
+        g.fillStyle = css(P.claro); g.beginPath(); g.moveTo(xF(ySill), ySill); g.lineTo(xF(yFim), yFim); g.lineTo(xF(yFim) + 1, yFim); g.lineTo(xF(ySill) + 1, ySill); g.fill(); }
+      // colunas por cima do painel e da porta
+      coluna(C, ySill);
+      if (G.colD) coluna(G.colD, borda(G.colD.b0) + h * 0.02);
+      // ---- retrovisor de dentro: pé colado no para-brisa (com a caixinha do sensor) e a moldura ----
+      { const E = G.espelho, mx = E.x + E.w / 2, yT = teto(mx);
+        rret(g, mx - w * 0.025, yT - 2, w * 0.05, Math.max(5, h * 0.022), 3); g.fillStyle = css(P.forro2); g.fill();
+        g.fillStyle = css(P.escuro); g.fillRect(mx - 2, yT + 2, 4, E.y - yT); g.fillStyle = css(P.claro); g.fillRect(mx - 2, yT + 2, 1, E.y - yT);
+        rret(g, E.x - 4, E.y - 4, E.w + 8, E.h + 8, 6); g.fillStyle = css(P.escuro); g.fill();
+        g.fillStyle = css(P.brilho); g.fillRect(E.x, E.y - 4, E.w, 1); g.fillStyle = css(P.fundo); g.fillRect(E.x, E.y + E.h + 3, E.w, 1); }
       return achatar(c, P);
     }
-    // volante esportivo de 3 raios com botões e o miolo com a luz vermelha (sem as mãos: elas vêm por cima, depois dos braços)
+    // volante do Golf: 3 raios, aro grosso de couro com costura, o raio de baixo com os dois filetes de alumínio e o emblema VW no miolo
     function spriteVolante(r, P) {
-      const R0 = r * 0.93, esp = Math.max(6, r * 0.15), S = Math.ceil((R0 + esp) * 2 + 6), c = document.createElement('canvas'); c.width = c.height = S;
+      const R0 = r * 0.93, esp = Math.max(6, r * 0.14), S = Math.ceil((R0 + esp) * 2 + 6), c = document.createElement('canvas'); c.width = c.height = S;
       const g = c.getContext('2d'), o = S / 2;
-      // raios: os de lado descem um pouco (como no desenho) e o de baixo é largo
+      // raios de lado (um pouco abaixo do meio, mais grossos perto do miolo)
       for (const sx of [-1, 1]) {
-        g.beginPath(); g.moveTo(o + sx * r * 0.26, o - r * 0.1); g.lineTo(o + sx * R0, o - r * 0.02); g.lineTo(o + sx * R0, o + r * 0.2); g.lineTo(o + sx * r * 0.26, o + r * 0.24); g.closePath(); g.fillStyle = css(P.escuro); g.fill();
-        g.fillStyle = css(P.claro); g.beginPath(); g.moveTo(o + sx * r * 0.26, o - r * 0.1); g.lineTo(o + sx * R0, o - r * 0.02); g.lineTo(o + sx * R0, o - r * 0.0); g.lineTo(o + sx * r * 0.26, o - r * 0.08); g.closePath(); g.fill();
+        poli(g, [[o + sx * r * 0.26, o - r * 0.08], [o + sx * R0, o - r * 0.02], [o + sx * R0, o + r * 0.2], [o + sx * r * 0.26, o + r * 0.26]]); g.fillStyle = css(P.escuro); g.fill();
+        poli(g, [[o + sx * r * 0.26, o - r * 0.08], [o + sx * R0, o - r * 0.02], [o + sx * R0, o + r * 0.0], [o + sx * r * 0.26, o - r * 0.05]]); g.fillStyle = css(P.claro); g.fill();
+        poli(g, [[o + sx * r * 0.26, o + r * 0.23], [o + sx * R0, o + r * 0.17], [o + sx * R0, o + r * 0.2], [o + sx * r * 0.26, o + r * 0.26]]); g.fillStyle = css(P.fundo); g.fill();
       }
-      g.beginPath(); g.moveTo(o - r * 0.2, o + r * 0.24); g.lineTo(o + r * 0.2, o + r * 0.24); g.lineTo(o + r * 0.13, o + R0); g.lineTo(o - r * 0.13, o + R0); g.closePath(); g.fillStyle = css(P.escuro); g.fill();
-      // botões dos raios: volume / faixa à esquerda, piloto automático à direita
-      const bt = (x, y, rr, cor) => { g.beginPath(); g.arc(x, y, rr + 1, 0, Math.PI * 2); g.fillStyle = css(P.fundo); g.fill(); g.beginPath(); g.arc(x, y, rr, 0, Math.PI * 2); g.fillStyle = css(cor || P.medio); g.fill(); g.fillStyle = css(P.brilho); g.fillRect(Math.round(x - rr * 0.5), Math.round(y - rr * 0.7), Math.max(1, Math.round(rr)), 1); };
-      const br = Math.max(1.8, r * 0.045);
-      bt(o - r * 0.45, o + r * 0.02, br); bt(o - r * 0.45, o + r * 0.13, br); bt(o - r * 0.62, o + r * 0.075, br);
-      bt(o + r * 0.45, o + r * 0.02, br); bt(o + r * 0.45, o + r * 0.13, br); bt(o + r * 0.62, o + r * 0.075, br, P.verde);
-      // miolo: almofada do airbag com borda clara, o símbolo e a luz vermelha no centro
-      rret(g, o - r * 0.32, o - r * 0.22, r * 0.64, r * 0.5, r * 0.16); g.fillStyle = css(P.fundo); g.fill();
-      rret(g, o - r * 0.3, o - r * 0.2, r * 0.6, r * 0.46, r * 0.14); g.fillStyle = css(P.escuro); g.fill();
-      g.strokeStyle = css(P.medio); g.lineWidth = 1; rret(g, o - r * 0.25, o - r * 0.15, r * 0.5, r * 0.36, r * 0.11); g.stroke();
-      g.beginPath(); g.arc(o, o + r * 0.03, r * 0.1, 0, Math.PI * 2); g.fillStyle = css(P.fundo); g.fill();
-      g.beginPath(); g.arc(o, o + r * 0.03, r * 0.075, 0, Math.PI * 2); g.fillStyle = css(P.verm); g.fill();
-      g.fillStyle = css(P.agulha); g.fillRect(Math.round(o - r * 0.03), Math.round(o - r * 0.02), Math.max(1, Math.round(r * 0.035)), Math.max(1, Math.round(r * 0.035)));
-      g.fillStyle = css(P.claro); g.fillRect(Math.round(o - r * 0.1), Math.round(o - r * 0.17), Math.round(r * 0.2), 1);
-      // aro: couro grosso, empunhaduras mais grossas (onde a mão pega), costura e o brilho de cima
+      // raio de baixo com os dois filetes de alumínio
+      poli(g, [[o - r * 0.17, o + r * 0.24], [o + r * 0.17, o + r * 0.24], [o + r * 0.11, o + R0], [o - r * 0.11, o + R0]]); g.fillStyle = css(P.escuro); g.fill();
+      for (const sx of [-1, 1]) { g.strokeStyle = css(P.alu); g.lineWidth = Math.max(1.2, r * 0.025); g.beginPath(); g.moveTo(o + sx * r * 0.08, o + r * 0.36); g.lineTo(o + sx * r * 0.055, o + R0 - esp * 0.4); g.stroke(); }
+      // miolo (bolsa do airbag): forma arredondada, borda escura e brilho em cima
+      rret(g, o - r * 0.33, o - r * 0.25, r * 0.66, r * 0.56, r * 0.2); g.fillStyle = css(P.fundo); g.fill();
+      rret(g, o - r * 0.31, o - r * 0.23, r * 0.62, r * 0.52, r * 0.18); g.fillStyle = css(P.escuro); g.fill();
+      g.strokeStyle = css(P.medio); g.lineWidth = 1; g.beginPath(); g.arc(o, o + r * 0.6, r * 0.78, Math.PI * 1.36, Math.PI * 1.64); g.stroke();
+      // emblema VW: aro cromado, fundo azul-escuro e as letras V e W cromadas
+      const bR = Math.max(5, r * 0.12), by = o + r * 0.03;
+      g.beginPath(); g.arc(o, by, bR + 1.5, 0, Math.PI * 2); g.fillStyle = css(P.alu); g.fill();
+      g.beginPath(); g.arc(o, by, bR, 0, Math.PI * 2); g.fillStyle = css(lerpC(P.fundo, P.azul, 0.55)); g.fill();
+      g.strokeStyle = css(P.reflexo); g.lineWidth = Math.max(1, bR * 0.16); g.lineJoin = 'miter';
+      g.beginPath(); g.moveTo(o - bR * 0.55, by - bR * 0.72); g.lineTo(o, by + bR * 0.08); g.lineTo(o + bR * 0.55, by - bR * 0.72); g.stroke();
+      g.beginPath(); g.moveTo(o - bR * 0.8, by - bR * 0.25); g.lineTo(o - bR * 0.4, by + bR * 0.72); g.lineTo(o, by + bR * 0.1); g.lineTo(o + bR * 0.4, by + bR * 0.72); g.lineTo(o + bR * 0.8, by - bR * 0.25); g.stroke();
+      // aro: couro grosso, apoios de polegar nas 9 e 3, costura por dentro e o brilho de cima
       g.beginPath(); g.arc(o, o, R0, 0, Math.PI * 2); g.strokeStyle = css(P.fundo); g.lineWidth = esp + 2; g.stroke();
       g.beginPath(); g.arc(o, o, R0, 0, Math.PI * 2); g.strokeStyle = css(P.escuro); g.lineWidth = esp; g.stroke();
-      for (const a0 of [Math.PI * 0.92, -Math.PI * 0.08]) { g.beginPath(); g.arc(o, o, R0, a0, a0 + Math.PI * 0.16); g.strokeStyle = css(P.escuro); g.lineWidth = esp * 1.25; g.stroke(); }
-      g.beginPath(); g.arc(o, o, R0 - esp * 0.42, Math.PI * 1.12, Math.PI * 1.88); g.strokeStyle = css(P.laranjaEsc); g.lineWidth = Math.max(1.5, esp * 0.2); g.stroke();
-      g.beginPath(); g.arc(o, o, R0 + esp * 0.32, Math.PI * 1.08, Math.PI * 1.75); g.strokeStyle = css(P.brilho); g.lineWidth = Math.max(1.5, esp * 0.22); g.stroke();
-      g.beginPath(); g.arc(o, o, R0 + esp * 0.3, Math.PI * 1.32, Math.PI * 1.5); g.strokeStyle = css(P.reflexo); g.lineWidth = 1.2; g.stroke();
-      g.fillStyle = css(P.medio); for (let a = 0; a < 64; a++) { const aa = a / 64 * Math.PI * 2; if (a % 2) g.fillRect(Math.round(o + Math.cos(aa) * (R0 + esp * 0.05)), Math.round(o + Math.sin(aa) * (R0 + esp * 0.05)), 1, 1); }
-      // marca do centro (o "meio-dia" do volante)
-      g.fillStyle = css(P.laranja); g.fillRect(Math.round(o - 1), Math.round(o - R0 - esp * 0.45), 2, Math.max(2, Math.round(esp * 0.4)));
+      for (const a0 of [Math.PI * 0.94, -Math.PI * 0.06]) { g.beginPath(); g.arc(o, o, R0, a0, a0 + Math.PI * 0.12); g.strokeStyle = css(P.escuro); g.lineWidth = esp * 1.22; g.stroke(); }
+      g.beginPath(); g.arc(o, o, R0 + esp * 0.3, Math.PI * 1.1, Math.PI * 1.9); g.strokeStyle = css(P.medio); g.lineWidth = Math.max(1.5, esp * 0.22); g.stroke();
+      g.beginPath(); g.arc(o, o, R0 + esp * 0.3, Math.PI * 1.34, Math.PI * 1.52); g.strokeStyle = css(P.brilho); g.lineWidth = 1.2; g.stroke();
+      g.fillStyle = css(P.medio); for (let a = 0; a < 72; a++) { const aa = a / 72 * Math.PI * 2; if (a % 2) g.fillRect(Math.round(o + Math.cos(aa) * (R0 - esp * 0.32)), Math.round(o + Math.sin(aa) * (R0 - esp * 0.32)), 1, 1); }
       return achatar(c, P);
     }
     // mão segurando o aro (dedos por cima, dedão por dentro). lado = -1 esquerda, 1 direita
@@ -8612,37 +8674,60 @@ void main() {
       if (est !== buzEst) { buzEst = est; Object.assign(buzBt.style, { left: Math.round(x) + 'px', top: Math.round(y) + 'px', width: Math.round(rad * 2) + 'px', height: Math.round(rad * 2) + 'px' }); }
     }
     let kmRodado = 0, ultT = 0;
+    // posição da bola do câmbio no H: R | 1 3 5 em cima, 2 4 6 embaixo, ponto morto no meio
+    function posH(m) {
+      if (m === -1 || m === 'R') return [-1.6, -1];
+      if (!m) return [0, 0];
+      return [((m - 1) >> 1) - 1, m % 2 ? -1 : 1];
+    }
     function desenharCabine(noite) {
       const mostrar = !!cm.p1 && !tela.hidden;
       if (cabEl.hidden === mostrar) cabEl.hidden = !mostrar;
-      if (!mostrar) { botaoRadio(false); botaoBuzina(false); return; }
+      if (!mostrar) { botaoRadio(false); botaoBuzina(false); P3.volanteCab = null; return; }
       const rr = tela.getBoundingClientRect(), w = Math.max(60, Math.round(rr.width / CAB_DIV)), h = Math.max(100, Math.round(rr.height / CAB_DIV));
       if (cabEl.width !== w || cabEl.height !== h) { cabEl.width = w; cabEl.height = h; cab.cache.clear(); cab.volante = null; }
       const P = paleta(noite), chave = w + 'x' + h + '|' + P.t;
       let fundo = cab.cache.get(chave); if (!fundo) { fundo = fundoCabine(w, h, P); cab.cache.set(chave, fundo); }
       const G = layoutCab(w, h), { cx, r, cy } = G;
-      botaoRadio(estado === 'jogando' || estado === 'contagem' || estado === 'pausado', G, rr, w);
-      botaoBuzina(estado === 'jogando' || estado === 'contagem', cx, cy, r, rr, w);
+      const agora = performance.now(), dtR = ultT ? Math.min(0.1, (agora - ultT) / 1000) : 0; ultT = agora;
+      const jogando = estado === 'jogando';
+      // ---- a cabeça balança dentro do carro: curva joga pro lado, freada pra frente, aceleração pra trás, e a trepidação da pista ----
+      { const vAbs = Math.abs(car.v || 0), kR = Math.max(-1.3, Math.min(1.3, vis.roll.x / 0.065)), kP = Math.max(-1.3, Math.min(1.3, vis.pitch.x / 0.05));
+        const ax = jogando ? kR * w * 0.022 : 0, ay = jogando ? -kP * h * 0.012 : 0;
+        // mola meio molenga (a cabeça demora um tiquinho e passa um pouco do ponto)
+        const k = 46, amort = 9;
+        cab.vsx += ((ax - cab.sx) * k - cab.vsx * amort) * dtR; cab.sx += cab.vsx * dtR;
+        cab.vsy += ((ay - cab.sy) * k - cab.vsy * amort) * dtR; cab.sy += cab.vsy * dtR;
+        cab.trep += dtR * (14 + vAbs * 0.02);
+        const trem = jogando ? Math.min(1, vAbs / 1100) * 1.1 + (cm.tremor > 0 ? cm.tremor * 14 : 0) : 0.15;
+        cab.ox = Math.round(Math.max(-CAB_M + 1, Math.min(CAB_M - 1, cab.sx + Math.sin(cab.trep * 1.7) * trem * 0.5)));
+        cab.oy = Math.round(Math.max(-CAB_M + 1, Math.min(CAB_M - 1, cab.sy + (Math.sin(cab.trep * 2.9) + Math.sin(cab.trep * 5.3) * 0.6) * trem * 0.55))); }
+      const ox = cab.ox, oy = cab.oy, k = rr.width / w;
+      const rrS = { left: rr.left + ox * k, top: rr.top + oy * k, width: rr.width, height: rr.height };
+      botaoRadio(estado === 'jogando' || estado === 'contagem' || estado === 'pausado', G, rrS, w);
+      botaoBuzina(estado === 'jogando' || estado === 'contagem', cx, cy, r, rrS, w);
+      // onde está o volante do carro na tela (no modo volante é ele que você gira com o dedo)
+      P3.volanteCab = { x: rrS.left + cx * k, y: rrS.top + cy * k, r: r * k * 0.98, t: agora };
       if (!cab.volante || cab.chaveV !== chave) { cab.volante = spriteVolante(r, P); cab.maoE = spriteMao(r, P, -1); cab.maoD = spriteMao(r, P, 1); cab.chaveV = chave; }
       const g = cabEl.getContext('2d'); g.imageSmoothingEnabled = false;
-      g.clearRect(0, 0, w, h); g.drawImage(fundo, 0, 0);
-      const agora = performance.now(), dtR = ultT ? Math.min(0.1, (agora - ultT) / 1000) : 0; ultT = agora;
-      const vReal = estado === 'jogando' ? (car.v || 0) : 0; kmRodado += vReal * dtR;
+      g.clearRect(0, 0, w, h);
+      g.save(); g.translate(ox, oy);
+      g.drawImage(fundo, -CAB_M, -CAB_M);
+      const vReal = jogando ? (car.v || 0) : 0; kmRodado += vReal * dtR;
       const linhaPx = (x0, y0, x1, y1, cor, gross) => { g.fillStyle = css(cor); const n = Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))); for (let i = 0; i <= n; i++) { const x = Math.round(x0 + (x1 - x0) * i / n), y = Math.round(y0 + (y1 - y0) * i / n); g.fillRect(x, y, gross || 1, gross || 1); } };
       // ---- retrovisores: céu, rua e as faixas passando pra trás; no de dentro aparecem os carros que vêm atrás ----
       const ceuA = lerpC(P.claro, P.brilho, 0.5), ceuB = lerpC(P.brilho, P.reflexo, 0.4), pista = lerpC(P.escuro, P.medio, 0.6);
       const ceuN = noite > 0.5 ? [P.escuro, P.medio] : [ceuA, ceuB];
       function reflexo(E, interno) {
-        g.save(); rret(g, E.x, E.y, E.w, E.h, Math.min(4, E.h * 0.3)); g.clip();
+        if (E.x + E.w < -ox - 2 || E.x > w - ox + 2) return;
+        g.save(); rret(g, E.x, E.y, E.w, E.h, Math.min(interno ? 4 : 7, E.h * 0.3)); g.clip();
         const hz = E.y + E.h * (interno ? 0.46 : 0.5), vx = E.x + E.w * (interno ? 0.5 : 0.62), kx = E.w * 0.42, ky = (E.y + E.h - hz) * 0.9;
         const PX = (lat, dd) => vx + lat * kx / dd, PY = (dd) => hz + ky / dd;
         g.fillStyle = css(ceuN[0]); g.fillRect(E.x, E.y, E.w, (hz - E.y) * 0.45); g.fillStyle = css(ceuN[1]); g.fillRect(E.x, E.y + (hz - E.y) * 0.45, E.w, (hz - E.y) * 0.55 + 1);
-        // prédios lá atrás e o asfalto
         g.fillStyle = css(lerpC(ceuN[1], P.fundo, 0.45)); for (let k2 = 0; k2 < 9; k2++) { const bx = E.x + E.w * (k2 / 9), bh = (hz - E.y) * (0.25 + ((k2 * 37) % 7) / 14); g.fillRect(Math.round(bx), Math.round(hz - bh), Math.ceil(E.w / 9) - 1, Math.round(bh)); }
         if (noite > 0.5) { g.fillStyle = css(P.lcd); for (let k2 = 0; k2 < 14; k2++) g.fillRect(Math.round(E.x + ((k2 * 53) % 97) / 97 * E.w), Math.round(hz - 2 - ((k2 * 29) % 11) / 11 * (hz - E.y) * 0.5), 1, 1); }
         g.fillStyle = css(pista); g.beginPath(); g.moveTo(PX(-2.2, 40), hz); g.lineTo(PX(2.2, 40), hz); g.lineTo(PX(2.2, 0.7), PY(0.7)); g.lineTo(PX(-2.2, 0.7), PY(0.7)); g.closePath(); g.fill();
         g.fillStyle = css(P.fundo); g.fillRect(E.x, Math.round(hz), E.w, 1);
-        // faixas tracejadas indo embora (pra trás do carro)
         for (const lf of [-0.75, 0.75]) for (let k2 = 0; k2 < 7; k2++) {
           const dd = 0.8 + ((k2 / 7 + kmRodado / 650) % 1) * 9, d2 = dd + 0.45;
           linhaPx(PX(lf, dd), PY(dd), PX(lf, d2), PY(d2), P.reflexo, dd < 2 ? 2 : 1);
@@ -8650,13 +8735,11 @@ void main() {
         for (const lf of [-2.2, 2.2]) linhaPx(PX(lf, 0.8), PY(0.8), PX(lf, 30), PY(30), P.claro, 1);
         if (typeof trafego !== 'undefined') {
           const mc = medidasCarro(P0(), car);
-          // o de dentro vê a pista toda; o de fora (esquerdo) vê só o lado esquerdo e mais aberto
           const atras = trafego.lista.filter((v) => v.lat !== null && v.s < mc.s - (interno ? 50 : 5) && v.s > mc.s - 2600 && (interno || v.lat < mc.lat - 40)).sort((a, b) => a.s - b.s);
           for (const v of atras) {
             const dd = Math.max(0.5, (mc.s - v.s) / 160), dlat = (v.lat - mc.lat) / 105 + (interno ? 0 : 1.15), x = PX(dlat, dd), y = PY(dd);
             const cw = Math.max(3, ((v.larg || 20) / 105) * kx / dd * 1.15), ch = cw * (v.tipo === 'onibus' || v.tipo === 'caminhao' ? 1.1 : v.tipo === 'moto' ? 1.5 : 0.62);
             g.fillStyle = css(noite > 0.5 ? P.fundo : lerpC(P.fundo, P.claro, 0.25)); g.fillRect(Math.round(x - cw / 2), Math.round(y - ch), Math.round(cw), Math.round(ch));
-            // faróis: sempre acesos, com halo (de longe é um pontinho, de perto duas bolas brilhando)
             const fr = Math.max(1, Math.round(cw * 0.15)), halo = Math.max(2, Math.round(fr * (noite > 0.4 ? 2.2 : 1.6))), fy = Math.round(y - ch * 0.38);
             const xs = v.tipo === 'moto' ? [x] : [x - cw * 0.36, x + cw * 0.36];
             for (const fx3 of xs) {
@@ -8667,31 +8750,32 @@ void main() {
           }
         }
         if (interno) {
-          // moldura do vidro de trás e os encostos de cabeça (é assim que se reconhece o retrovisor)
+          // moldura do vidro de trás e os encostos de cabeça
           g.fillStyle = css(P.fundo);
           g.beginPath(); g.moveTo(E.x, E.y); g.lineTo(E.x + E.w * 0.16, E.y); g.lineTo(E.x + E.w * 0.08, E.y + E.h); g.lineTo(E.x, E.y + E.h); g.closePath(); g.fill();
           g.beginPath(); g.moveTo(E.x + E.w, E.y); g.lineTo(E.x + E.w * 0.84, E.y); g.lineTo(E.x + E.w * 0.92, E.y + E.h); g.lineTo(E.x + E.w, E.y + E.h); g.closePath(); g.fill();
           g.fillRect(E.x, E.y, E.w, Math.max(1, E.h * 0.1));
-          for (const fx2 of [0.27, 0.73]) { rret(g, E.x + E.w * fx2 - E.w * 0.08, E.y + E.h * 0.72, E.w * 0.16, E.h * 0.4, E.h * 0.12); g.fillStyle = css(P.escuro); g.fill(); }
+          for (const fx2 of [0.27, 0.73]) { rret(g, E.x + E.w * fx2 - E.w * 0.08, E.y + E.h * 0.72, E.w * 0.16, E.h * 0.4, E.h * 0.12); g.fillStyle = css(lerpC(P.banco2, P.escuro, 0.4)); g.fill(); }
         } else {
-          // lateral do próprio carro aparecendo no canto do espelho de fora
-          g.fillStyle = css(P.escuro); g.beginPath(); g.moveTo(E.x + E.w, E.y + E.h * 0.35); g.lineTo(E.x + E.w, E.y + E.h); g.lineTo(E.x + E.w * 0.78, E.y + E.h); g.closePath(); g.fill();
+          // a lateral do próprio carro (branco) aparecendo no canto de dentro do espelho
+          g.fillStyle = css(lerpC(P.forro3, P.claro, noite)); g.beginPath(); g.moveTo(E.x + E.w, E.y + E.h * 0.3); g.lineTo(E.x + E.w, E.y + E.h); g.lineTo(E.x + E.w * 0.76, E.y + E.h); g.closePath(); g.fill();
         }
         g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(E.x + E.w * 0.2, E.y + 2, E.w * 0.16, 1);
         g.restore();
       }
       reflexo(G.espelho, true); reflexo(G.lateral, false);
-      // ---- ponteiros do quadro ----
-      const kmh = Math.abs(car.v || 0) * 0.2, rpm = typeof cambio !== 'undefined' && estado === 'jogando' ? cambio.rpm : 900;
+      // ---- quadro: ponteiros, mostrador digital, luzes de aviso ----
+      const CM = P3.cambioManual && P3.cambioManual.ativo ? P3.cambioManual : null, morto = !!(CM && CM.morto);
+      const kmh = Math.abs(car.v || 0) * 0.2, rpm = morto ? 0 : typeof cambio !== 'undefined' && (estado === 'jogando' || estado === 'contagem') ? cambio.rpm : 900;
       const [RV, RG] = G.relogios;
-      for (const [R, f] of [[RV, kmh / 260], [RG, rpm / 9000]]) { const a = Math.PI * 0.75 + Math.PI * 1.5 * Math.max(0, Math.min(1.02, f)); linhaPx(R.x, R.y, R.x + Math.cos(a) * R.r * 0.86, R.y + Math.sin(a) * R.r * 0.86, P.agulha, 2); g.fillStyle = css(P.escuro); g.fillRect(Math.round(R.x) - 1, Math.round(R.y) - 1, 3, 3); }
-      for (const [R, f] of [[G.pequenos[0], 0.72], [G.pequenos[1], 0.48]]) { const a = Math.PI * 1.1 + Math.PI * 0.8 * f; linhaPx(R.x, R.y, R.x + Math.cos(a) * R.r * 0.8, R.y + Math.sin(a) * R.r * 0.8, P.agulha, 1); }
-      { const E = G.espias, cores = [P.verm, null, P.verde, P.verde, P.verde, null, P.verm, P.verm, P.verm, P.amar];
-        cores.forEach((c2, i) => { if (!c2) return; g.fillStyle = css(noite > 0.3 ? c2 : P.escuro); g.fillRect(Math.round(E.x0 + i * r * 0.085), Math.round(E.y), Math.max(2, Math.round(r * 0.06)), 2); }); }
-      { const re = (car.v || 0) < -1, mar = re ? 'R' : typeof cambio !== 'undefined' ? String(cambio.marcha) : '1', lw = r * 0.26, y0 = RV.y + r * 0.08 + 2;
-        textoPx(g, String(Math.round(kmh)), cx - lw / 2 + 2, y0, P.lcd, 1); textoPx(g, mar, cx + lw / 2 - 5, y0, P.amar[0] > 100 ? P.amar : P.lcd, 1); }
-      // pisca-alerta aceso de noite (luz vermelha do painel, como no desenho)
-      if (noite > 0.3) { const V = G.vents, hx = V.x + V.w / 2, hy = V.y + V.h / 2; g.fillStyle = css(P.verm); g.fillRect(Math.round(hx - 1), Math.round(hy - 1), 2, 2); }
+      for (const [R, f] of [[RV, kmh / 240], [RG, rpm / 9000]]) { const a = Math.PI * 0.75 + Math.PI * 1.5 * Math.max(0, Math.min(1.02, f)); linhaPx(R.x, R.y, R.x + Math.cos(a) * R.r * 0.86, R.y + Math.sin(a) * R.r * 0.86, P.agulha, 2); g.fillStyle = css(P.medio); g.fillRect(Math.round(R.x) - 2, Math.round(R.y) - 2, 4, 4); }
+      for (const [R, f] of [[G.pequenos[0], 0.72], [G.pequenos[1], morto ? 0.1 : 0.48]]) { const a = Math.PI * 1.1 + Math.PI * 0.8 * f; linhaPx(R.x, R.y, R.x + Math.cos(a) * R.r * 0.8, R.y + Math.sin(a) * R.r * 0.8, P.agulha, 1); }
+      { const E = G.espias, cores = morto ? [P.verm, P.verm, P.amar, null, P.verm] : [null, null, null, noite > 0.3 ? P.azul : null, null];
+        cores.forEach((c2, i) => { g.fillStyle = css(c2 || P.escuro); g.fillRect(Math.round(E.x0 + i * E.passo * 2), E.y, Math.max(2, Math.round(E.passo * 1.3)), 2); }); }
+      { const L = G.lcd, mar = CM ? CM.rotulo() : (car.v || 0) < -1 ? 'R' : typeof cambio !== 'undefined' ? String(cambio.marcha) : '1', ty = Math.round(L.y + (L.h - 5) / 2);
+        if (morto) textoPx(g, 'OFF', L.x + 2, ty, P.lcd, 1);
+        else { textoPx(g, String(Math.round(kmh)), L.x + 2, ty, P.lcd, 1); textoPx(g, mar, L.x + L.w - 5, ty, P.amar[0] > 100 ? P.amar : P.lcd, 1); } }
+      if (noite > 0.3) { const V = G.vents, hx = V.x + V.w / 2, hy = V.y + V.h / 2; g.fillStyle = css(P.verm); g.fillRect(Math.round(hx - 1), Math.round(hy), 2, 2); }
       // ---- rádio ----
       { const est = P3.radio && P3.radio.estado ? P3.radio.estado() : { tocando: false }, L = G.lcdR, ty = L.y + Math.round((L.h - 5) / 2);
         g.save(); g.beginPath(); g.rect(L.x + 1, L.y, L.w - 2, L.h); g.clip();
@@ -8705,48 +8789,75 @@ void main() {
           if (Math.floor(agora / 600) % 2) textoPx(g, '▶', L.x + L.w - 6, ty, P.lcd, 1);
         }
         g.restore();
-        // relógio do rádio com a hora certa
         { const C = G.relogioR, d = new Date(), t2 = String(d.getHours()).padStart(2, '0') + (d.getSeconds() % 2 ? ':' : ' ') + String(d.getMinutes()).padStart(2, '0'); textoPx(g, t2, C.x + Math.max(1, (C.w - 20) / 2), C.y + Math.round((C.h - 5) / 2), P.lcd, 1); }
-        // botão do meio (liga/desliga): ▶ laranja piscando desligado, ■ verde tocando; botão do volume gira com a música
         const K = G.knobsR;
-        g.beginPath(); g.arc(K.play, K.y, K.r + 1, 0, Math.PI * 2); g.fillStyle = css(est.tocando ? P.verde : (Math.floor(agora / 600) % 2 ? P.lcd : P.laranjaEsc)); g.fill();
+        g.beginPath(); g.arc(K.play, K.y, K.r + 1, 0, Math.PI * 2); g.fillStyle = css(est.tocando ? P.verde : (Math.floor(agora / 600) % 2 ? P.lcd : P.madeira3)); g.fill();
         g.beginPath(); g.arc(K.play, K.y, K.r - 0.5, 0, Math.PI * 2); g.fillStyle = css(P.fundo); g.fill();
         if (est.tocando) { g.fillStyle = css(P.verde); g.fillRect(Math.round(K.play - 1), Math.round(K.y - 1), 3, 3); }
         else { g.fillStyle = css(P.lcd); g.beginPath(); g.moveTo(K.play - 1.2, K.y - 2); g.lineTo(K.play + 2, K.y); g.lineTo(K.play - 1.2, K.y + 2); g.closePath(); g.fill(); }
         const av = est.tocando ? -Math.PI * 0.2 + Math.sin(agora / 400) * 0.1 : -Math.PI * 0.8;
-        for (const [kx, a] of [[K.x0, av], [K.x1, -Math.PI * 0.4]]) linhaPx(kx, K.y, kx + Math.cos(a) * K.r * 0.8, K.y + Math.sin(a) * K.r * 0.8, P.brilho, 1);
+        for (const [kx, a] of [[K.x0, av], [K.x1, -Math.PI * 0.4]]) linhaPx(kx, K.y, kx + Math.cos(a) * K.r * 0.8, K.y + Math.sin(a) * K.r * 0.8, P.alu, 1);
       }
-      // ---- volante girando com a direção, os braços e as duas mãos (10 e 2) ----
-      const giro = vis.steer.x * 3.6, R0 = r * 0.93;
-      const maos = [[-Math.PI * 0.9, cab.maoE, [cx - r * 1.6, h + r * 0.55]], [-Math.PI * 0.1, cab.maoD, [cx + r * 1.15, h + r * 0.75]]];
+      // ---- pedais de alumínio (embreagem, freio, acelerador): afundam quando você aperta ----
+      if (G.yPedal < h + CAB_M) {
+        const pres = { emb: CM ? CM.embreagem : 0, freio: jogando && pedal.freio ? 1 : 0, acel: jogando && pedal.acel ? 1 : 0 };
+        cab.ped = cab.ped || { emb: 0, freio: 0, acel: 0 };
+        for (const D of G.pedais) {
+          cab.ped[D.tipo] += (pres[D.tipo] - cab.ped[D.tipo]) * Math.min(1, dtR * 14);
+          const p = cab.ped[D.tipo], y = G.yPedal + p * r * 0.1, sh = 1 - p * 0.15, pw = D.w * sh, ph = D.h * sh;
+          g.fillStyle = css(P.fundo); g.fillRect(Math.round(D.x - 1), Math.round(G.kb + r * 0.04), 2, Math.round(y - G.kb));
+          rret(g, D.x - pw / 2, y, pw, ph, 2); g.fillStyle = css(P.alu2); g.fill();
+          rret(g, D.x - pw / 2 + 1, y + 1, pw - 2, ph - 2, 2); g.fillStyle = css(P.alu); g.fill();
+          g.fillStyle = css(P.fundo); for (let yy = y + 3; yy < y + ph - 2; yy += 3) g.fillRect(Math.round(D.x - pw / 2 + 2), Math.round(yy), Math.round(pw - 4), 1);
+        }
+      }
+      // ---- alavanca do câmbio (bola de madeira com base cromada), na posição da marcha ----
+      const marchaAgora = CM ? CM.posicao() : typeof cambio !== 'undefined' && estado === 'jogando' ? ((car.v || 0) < -1 ? -1 : cambio.marcha) : 0;
+      { const alvo = CM && CM.arrasto ? CM.arrasto : posH(marchaAgora);
+        cab.alav = cab.alav || [0, 0];
+        const kA = CM && CM.arrasto ? 1 : Math.min(1, dtR * 18);
+        cab.alav[0] += (alvo[0] - cab.alav[0]) * kA; cab.alav[1] += (alvo[1] - cab.alav[1]) * kA; }
+      const Cb = G.cambio, bx = Cb.x + cab.alav[0] * G.passoH.x, byK = Cb.y + cab.alav[1] * G.passoH.y, kr = Math.max(4, r * 0.1);
+      G.bola = { x: bx, y: byK - kr * 0.6 };
+      if (bx - kr < w - ox + 4) {
+        linhaPx(Cb.x, Cb.y + r * 0.2, bx, byK, P.alu2, Math.max(2, Math.round(r * 0.035)));
+        g.beginPath(); g.ellipse(bx, byK, kr * 0.75, kr * 0.35, 0, 0, Math.PI * 2); g.fillStyle = css(P.alu); g.fill();
+        g.beginPath(); g.arc(bx, byK - kr * 0.6, kr, 0, Math.PI * 2); g.fillStyle = css(P.madeira3); g.fill();
+        g.beginPath(); g.arc(bx - kr * 0.08, byK - kr * 0.68, kr * 0.85, 0, Math.PI * 2); g.fillStyle = css(P.madeira); g.fill();
+        g.beginPath(); g.arc(bx - kr * 0.3, byK - kr * 0.95, kr * 0.32, 0, Math.PI * 2); g.fillStyle = css(P.madeira2); g.fill();
+        g.fillStyle = css(P.alu); g.fillRect(Math.round(bx - kr * 0.3), Math.round(byK - kr * 1.15), Math.max(2, Math.round(kr * 0.6)), 1);
+      }
+      // ---- volante girando com a direção, os braços e as duas mãos ----
+      // no modo volante (o volante é o do carro) ele acompanha o dedo; nas setas gira até uns 45°
+      const giro = P3.volanteDoCarro && P3.volanteDoCarro() ? (direcao.alvo || 0) * 110 * Math.PI / 180 * 0.7 + (direcao.valor || 0) * 110 * Math.PI / 180 * 0.3 : vis.steer.x * 3.6, R0 = r * 0.93;
+      const maos = [[-Math.PI * 0.94, cab.maoE, [cx - r * 1.7, h + r * 0.6]], [-Math.PI * 0.06, cab.maoD, [cx + r * 1.25, h + r * 0.8]]];
       const V = cab.volante; g.save(); g.translate(Math.round(cx), Math.round(cy)); g.rotate(giro); g.drawImage(V, -V.width / 2, -V.height / 2);
       if (cab.buzSeg) cab.buzT = 0.1;
-      if (cab.buzT > 0) { cab.buzT -= dtR; g.globalAlpha = 0.85; g.fillStyle = css(P.agulha); g.beginPath(); g.arc(0, r * 0.03, r * 0.1, 0, Math.PI * 2); g.fill(); g.globalAlpha = 0.35; g.beginPath(); g.arc(0, r * 0.03, r * 0.2, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1; }
+      if (cab.buzT > 0) { cab.buzT -= dtR; g.globalAlpha = 0.6; g.strokeStyle = css(P.reflexo); g.lineWidth = 2; g.beginPath(); g.arc(0, r * 0.03, Math.max(5, r * 0.12) + 3, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1; }
       g.restore();
-      // troca de marcha: a mão direita sai do volante, vai no câmbio e volta (0,6 s)
-      { const m = typeof cambio !== 'undefined' && estado === 'jogando' ? cambio.marcha : null;
+      // troca de marcha: a mão direita sai do volante e vai no câmbio (no manual, fica lá enquanto você mexe na alavanca)
+      { const m = typeof cambio !== 'undefined' && estado === 'jogando' ? (CM ? CM.posicao() : cambio.marcha) : null;
         if (m !== null && cab.marchaAnt !== undefined && m !== cab.marchaAnt && !(cab.trocaT > 0)) cab.trocaT = 0.001;
         cab.marchaAnt = m;
+        if (CM && CM.arrasto) cab.trocaT = 0.5;
         if (cab.trocaT > 0) { cab.trocaT += dtR / 0.6; if (cab.trocaT >= 1) cab.trocaT = 0; }
         if (window.__trocaFixa) cab.trocaT = window.__trocaFixa; }
       const ease = (t) => t * t * (3 - 2 * t);
-      maos.forEach(([a0, M, [ox, oy]], ib) => {
+      maos.forEach(([a0, M, [ox2, oy2]], ib) => {
         const lado = ib ? 1 : -1, a = a0 + giro;
         let hx = cx + Math.cos(a) * R0, hy = cy + Math.sin(a) * R0, ang = a + Math.PI / 2;
         if (ib === 1 && cab.trocaT > 0) {
-          const t = cab.trocaT, f = t < 0.35 ? ease(t / 0.35) : t < 0.65 ? 1 : ease(1 - (t - 0.65) / 0.35), Cb = G.cambio;
-          const bate = t >= 0.35 && t < 0.65 ? Math.sin((t - 0.35) / 0.3 * Math.PI) * r * 0.08 : 0;   // empurra a alavanca
-          const kx2 = Cb.x + r * 0.05, ky2 = Cb.y - r * 0.02 + bate, ka = -Math.PI * 0.08;
+          const t = cab.trocaT, f = t < 0.35 ? ease(t / 0.35) : t < 0.65 ? 1 : ease(1 - (t - 0.65) / 0.35), B = G.bola;
+          const kx2 = B.x + r * 0.02, ky2 = B.y + r * 0.02, ka = -Math.PI * 0.08;
           hx = hx + (kx2 - hx) * f; hy = hy + (ky2 - hy) * f - Math.sin(f * Math.PI) * r * 0.12; ang = ang + (ka - ang) * f;
         }
         const [wx, wy] = punhoDaMao(M, hx, hy, ang, lado);
-        // braço: do ombro até o punho, curvo (cotovelo aberto), afinando e com a manga
-        const len = Math.hypot(wx - ox, wy - oy) || 1, ang0 = Math.atan2(wy - oy, wx - ox);
-        const qx = (ox + wx) / 2 + Math.sin(ang0) * lado * len * 0.1, qy = (oy + wy) / 2 - Math.cos(ang0) * lado * len * 0.1;
+        const len = Math.hypot(wx - ox2, wy - oy2) || 1, ang0 = Math.atan2(wy - oy2, wx - ox2);
+        const qx = (ox2 + wx) / 2 + Math.sin(ang0) * lado * len * 0.1, qy = (oy2 + wy) / 2 - Math.cos(ang0) * lado * len * 0.1;
         const N = 14, E = [], D = [], pts = [], wPunho = M.k * 4.4;
         for (let i = 0; i <= N; i++) {
-          const t = i / N, u = 1 - t, x = u * u * ox + 2 * u * t * qx + t * t * wx, y = u * u * oy + 2 * u * t * qy + t * t * wy;
-          const tx = 2 * u * (qx - ox) + 2 * t * (wx - qx), ty = 2 * u * (qy - oy) + 2 * t * (wy - qy), tl = Math.hypot(tx, ty) || 1, nx = -ty / tl, ny = tx / tl;
+          const t = i / N, u = 1 - t, x = u * u * ox2 + 2 * u * t * qx + t * t * wx, y = u * u * oy2 + 2 * u * t * qy + t * t * wy;
+          const tx = 2 * u * (qx - ox2) + 2 * t * (wx - qx), ty = 2 * u * (qy - oy2) + 2 * t * (wy - qy), tl = Math.hypot(tx, ty) || 1, nx = -ty / tl, ny = tx / tl;
           const wv = wPunho + (r * 0.3 - wPunho) * (1 - t) ** 1.3 + r * 0.025 * Math.sin(Math.PI * t);
           E.push([x + nx * wv, y + ny * wv]); D.push([x - nx * wv, y - ny * wv]); pts.push([x, y, nx, ny, wv]);
         }
@@ -8754,9 +8865,9 @@ void main() {
         const luz = lado < 0 ? D : E, somb = lado < 0 ? E : D;
         for (let i = 0; i < N; i++) { linhaPx(luz[i][0], luz[i][1], luz[i + 1][0], luz[i + 1][1], P.manga2, 1); linhaPx(somb[i][0], somb[i][1], somb[i + 1][0], somb[i + 1][1], P.fundo, 1); }
         for (const t of [0.3, 0.48, 0.64]) { const [x, y, nx, ny, wv] = pts[Math.round(t * N)]; linhaPx(x - nx * wv * 0.75, y - ny * wv * 0.75 + 1, x + nx * wv * 0.15, y + ny * wv * 0.15, P.fundo, 1); }
-        // mão (pixel art) por cima
         g.save(); g.translate(Math.round(hx), Math.round(hy)); g.rotate(ang); g.drawImage(M, -MAO_CX * M.k * (lado > 0 ? -1 : 1) - (lado > 0 ? M.width : 0), -MAO_CY * M.k); g.restore();
       });
+      g.restore();
     }
     const c2u = () => progCena.u.uM;
     function reset() {
@@ -9093,7 +9204,8 @@ void main() {
         }
         Object.assign(rel.style, { width: w + 'px', height: Math.round(w * 122 / 140) + 'px', left: Math.round((x0 + x1) / 2 - w / 2) + 'px', bottom: base + 'px' });
         if (el.au) {   // AUTO: pequeno, em cima do velocímetro (longe do acelerador)
-          Object.assign(el.au.style, { left: Math.round((x0 + x1) / 2 - 23) + 'px', bottom: Math.round(base + w * 122 / 140 + 8) + 'px', top: 'auto', right: 'auto', display: '' });
+          // de dentro do carro o velocímetro é o do painel: o AUTO desce pro lugar dele (senão fica em cima do quadro de instrumentos)
+          Object.assign(el.au.style, { left: Math.round((x0 + x1) / 2 - 23) + 'px', bottom: Math.round(P3.visao === '1p' ? base + 4 : base + w * 122 / 140 + 8) + 'px', top: 'auto', right: 'auto', display: '' });
         }
         if (!posAplicada) { posAplicada = true; aplicarPos(); }
       }
@@ -9852,49 +9964,78 @@ void main() {
     if (!r.width) return Infinity;
     return Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
   }
-  zonaP.addEventListener('pointerdown', (e) => {
-    if (!jogandoPedais()) return;
-    e.preventDefault(); e.stopPropagation();
-    const dF = distBotao('btFreio', e.clientX, e.clientY), dA = distBotao('btAcel', e.clientX, e.clientY);
-    const dR = $('btRe').classList.contains('visivel') ? distBotao('btRe', e.clientX, e.clientY) : Infinity;
-    if (Math.min(dF, dA, dR) > MARGEM_TOQUE) return;
-    try { zonaP.setPointerCapture(e.pointerId); } catch (er) { /* segue sem captura */ }
-    // em cima do botão vale ele; entre dois botões vale o mais perto
-    toquesPedal.set(e.pointerId, dR <= Math.min(dF, dA) ? 're' : dF < dA ? 'freio' : 'acel');
-    atualizarPedais();
-  });
   const fimPedal = (e) => { if (toquesPedal.delete(e.pointerId)) atualizarPedais(); };
-  zonaP.addEventListener('pointerup', fimPedal);
-  zonaP.addEventListener('pointercancel', fimPedal);
+  // volante do próprio carro (câmera de dentro + modo volante): o render diz onde ele está na tela
+  const volanteDoCarro = () => direcao.tipo === 'volante' && P3.visao === '1p' && P3.volanteCab && performance.now() - P3.volanteCab.t < 600;
+  P3.volanteDoCarro = volanteDoCarro;
+  const GIRO_MAX = 110 * Math.PI / 180;   // volante no fim = 110° (igual ao do HUD)
   function valorDirecao(e, t0) {
+    if (t0.roda) {
+      // gira igual volante de verdade: o quanto o dedo deu a volta em torno do miolo
+      const V = P3.volanteCab, a = Math.atan2(e.clientY - V.y, e.clientX - V.x);
+      let d = a - t0.aAnt; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI;
+      t0.aAnt = a; t0.giro = Math.max(-GIRO_MAX, Math.min(GIRO_MAX, t0.giro + d));
+      return t0.giro / GIRO_MAX;
+    }
     if (direcao.tipo === 'volante') return Math.max(-1, Math.min(1, (e.clientX - t0.x) / 70));
-    // a divisa é o meio entre as duas setas (no celular deitado a zona é larga e as setas ficam no canto)
+    // a divisa é o meio entre as duas setas (onde quer que elas estejam)
     const a = $('btEsq').getBoundingClientRect(), b = $('btDir').getBoundingClientRect();
-    const meio = a.width && b.width ? (a.right + b.left) / 2 : (() => { const r = zonaD.getBoundingClientRect(); return r.left + r.width / 2; })();
-    return e.clientX < meio ? -1 : 1;
+    const meio = a.width && b.width ? ((a.left + a.right) / 2 + (b.left + b.right) / 2) / 2 : (() => { const r = zonaD.getBoundingClientRect(); return r.left + r.width / 2; })();
+    const esqAntes = !(a.width && b.width) || (a.left + a.right) <= (b.left + b.right);
+    return (e.clientX < meio) === esqAntes ? -1 : 1;
   }
-  zonaD.addEventListener('pointerdown', (e) => {
+  // os controles que valem agora (só os visíveis)
+  const visivelCtrl = (el) => { if (!el) return false; for (let x = el; x && x !== document.body; x = x.parentElement) { if (x.hidden) return false; const cs = getComputedStyle(x); if (cs.display === 'none' || cs.visibility === 'hidden') return false; } return true; };
+  function controlesAtivos() {
+    const L = [['btFreio', 'freio'], ['btAcel', 'acel']];
+    if ($('btRe').classList.contains('visivel')) L.push(['btRe', 're']);
+    if (direcao.tipo === 'volante') { if (!volanteDoCarro()) L.push(['volante', 'dir']); }
+    else L.push(['btEsq', 'dir'], ['btDir', 'dir']);
+    if (P3.controlesExtra) for (const x of P3.controlesExtra()) L.push(x);
+    return L;
+  }
+  P3.distBotao = distBotao;
+  function rotearToque(e) {
     if (!jogandoPedais()) return;
+    if (e.target.closest && e.target.closest('button, input, label, .folha, #editorHud')) return;   // botão de verdade (pausa, câmera, AUTO, rádio, buzina) tem prioridade
+    let melhor = null, dm = 1e9;
+    for (const [id, tipo] of controlesAtivos()) {
+      const el = $(id); if (!visivelCtrl(el)) continue;
+      const r = el.getBoundingClientRect(); if (!r.width) continue;
+      const d = distBotao(id, e.clientX, e.clientY), lim = id === 'volante' ? 40 : MARGEM_TOQUE;
+      if (d > lim) continue;
+      // em cima de dois (um botão movido por cima do outro): vale o centro mais perto
+      const nota = d + Math.hypot(e.clientX - (r.left + r.right) / 2, e.clientY - (r.top + r.bottom) / 2) * 0.01;
+      if (nota < dm) { dm = nota; melhor = [id, tipo]; }
+    }
+    let roda = false;
+    if (!melhor && volanteDoCarro()) {
+      const V = P3.volanteCab, d = Math.hypot(e.clientX - V.x, e.clientY - V.y);
+      if (d < V.r * 1.15) { melhor = ['volanteCarro', 'dir']; roda = true; }
+    }
+    if (!melhor) return;
     e.preventDefault(); e.stopPropagation();
-    const perto = direcao.tipo === 'volante' ? distBotao('volante', e.clientX, e.clientY) <= 40
-      : Math.min(distBotao('btEsq', e.clientX, e.clientY), distBotao('btDir', e.clientX, e.clientY)) <= MARGEM_TOQUE;
-    if (!perto) return;
-    try { zonaD.setPointerCapture(e.pointerId); } catch (er) { /* segue sem captura */ }
-    const t0 = { x: e.clientX, valor: 0 };
-    t0.valor = valorDirecao(e, t0);
-    toquesDir.set(e.pointerId, t0);
-    ultimoToque = relogio;
-    atualizarDirecao();
-  });
-  zonaD.addEventListener('pointermove', (e) => {
+    const tipo = melhor[1];
+    if (tipo === 'dir') {
+      const t0 = { x: e.clientX, valor: 0, roda };
+      if (roda) { const V = P3.volanteCab; t0.aAnt = Math.atan2(e.clientY - V.y, e.clientX - V.x); t0.giro = (direcao.valor || 0) * GIRO_MAX; t0.valor = t0.giro / GIRO_MAX; }
+      else t0.valor = valorDirecao(e, t0);
+      toquesDir.set(e.pointerId, t0);
+      ultimoToque = relogio;
+      atualizarDirecao();
+    } else if (tipo === 'freio' || tipo === 'acel' || tipo === 're') {
+      toquesPedal.set(e.pointerId, tipo);
+      atualizarPedais();
+    } else if (P3.toqueExtra) P3.toqueExtra(e, melhor[0], tipo);
+  }
+  document.addEventListener('pointerdown', rotearToque, { capture: true });
+  window.addEventListener('pointermove', (e) => {
     const t0 = toquesDir.get(e.pointerId);
-    if (!t0) return;
-    t0.valor = valorDirecao(e, t0);
-    atualizarDirecao();
+    if (t0) { t0.valor = valorDirecao(e, t0); atualizarDirecao(); }
+    if (P3.moveExtra) P3.moveExtra(e);
   });
   const fimDir = (e) => { if (toquesDir.delete(e.pointerId)) atualizarDirecao(); };
-  zonaD.addEventListener('pointerup', fimDir);
-  zonaD.addEventListener('pointercancel', fimDir);
+  for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, (e) => { fimPedal(e); fimDir(e); if (P3.fimExtra) P3.fimExtra(e); });
   window.addEventListener('keydown', (e) => {
     if (modo === 'pedais') {
       const k = MAPA[e.code];
@@ -12548,12 +12689,14 @@ void main() {
   function aplicarDirecao() {
     $('controles').classList.toggle('invertido', direcao.lado === 'dir');
     $('setasDir').hidden = direcao.tipo !== 'setas';
-    $('volante').hidden = direcao.tipo !== 'volante';
+    $('volante').hidden = direcao.tipo !== 'volante' || P3.visao === '1p';
     $('dirSetas').setAttribute('aria-checked', String(direcao.tipo === 'setas'));
     $('dirVolante').setAttribute('aria-checked', String(direcao.tipo === 'volante'));
     $('ladoEsq').setAttribute('aria-checked', String(direcao.lado === 'esq'));
     $('ladoDir').setAttribute('aria-checked', String(direcao.lado === 'dir'));
   }
+  P3.aplicarDirecao = aplicarDirecao;
+  { const ant = P3.aoTrocarVisao; P3.aoTrocarVisao = () => { if (ant) ant(); aplicarDirecao(); }; }
   $('dirSetas').addEventListener('click', () => { direcao.tipo = 'setas'; store.set('drift_direcao', 'setas'); aplicarDirecao(); });
   $('dirVolante').addEventListener('click', () => { direcao.tipo = 'volante'; store.set('drift_direcao', 'volante'); aplicarDirecao(); });
   $('ladoEsq').addEventListener('click', () => { direcao.lado = 'esq'; store.set('drift_lado_direcao', 'esq'); aplicarDirecao(); });
