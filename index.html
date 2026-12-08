@@ -354,7 +354,12 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--neon-azul);
         <span id="btFreio" class="pedal freio">FREIO</span>
         <span id="btAcel" class="pedal acel">ACELERA</span>
       </div>
+      <div id="embWrap" class="emb-wrap" hidden aria-hidden="true"><span class="emb-trilho"><i class="emb-ponto"></i></span><span id="embPe" class="emb-pe"><b>EMB</b></span></div>
+      <div id="cambioH" class="cambio-h" hidden aria-hidden="true"><svg viewBox="0 0 108 108" aria-hidden="true"><g fill="none" stroke="rgba(255,255,255,0.32)" stroke-width="7" stroke-linecap="round"><path d="M12 54H84M12 54V18M36 18V90M60 18V90M84 18V90"/></g><g fill="rgba(240,236,226,0.85)" font-family="'Pixelify Sans','Courier New',monospace" font-weight="700" font-size="12" text-anchor="middle"><text x="12" y="11">R</text><text x="36" y="11">1</text><text x="60" y="11">3</text><text x="84" y="11">5</text><text x="36" y="105">2</text><text x="60" y="105">4</text><text x="84" y="105">6</text></g></svg><span id="cambioBola" class="cambio-bola"></span></div>
+      <div id="cambioSeq" class="cambio-seq" hidden aria-hidden="true"><span id="btMarchaMais" class="cseq">+</span><span id="btMarchaMenos" class="cseq">−</span><b id="cambioSeqM">N</b></div>
     </div>
+    <button id="btPartida" class="bt-partida" type="button" hidden>PARTIDA</button>
+    <div id="dicaManual" class="dica-manual" hidden></div>
   </div>
 
   <div id="dica" class="dica" hidden>
@@ -500,6 +505,19 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--neon-azul);
         <button id="ladoDir" class="modo-op" type="button" role="radio" aria-checked="false">Direita</button>
       </div>
       <small>Os pedais ficam do outro lado. No volante, arraste o dedo pros lados.</small>
+      <span class="ajuste-rot">Câmbio</span>
+      <div class="modo" role="radiogroup" aria-label="Câmbio">
+        <button id="cbAuto" class="modo-op" type="button" role="radio" aria-checked="true">Automático</button>
+        <button id="cbManual" class="modo-op" type="button" role="radio" aria-checked="false">Manual</button>
+      </div>
+      <div id="cbAlavancaBox" hidden>
+        <span class="ajuste-rot">Alavanca</span>
+        <div class="modo" role="radiogroup" aria-label="Tipo de alavanca">
+          <button id="alavH" class="modo-op" type="button" role="radio" aria-checked="true">Em H</button>
+          <button id="alavSeq" class="modo-op" type="button" role="radio" aria-checked="false">+ e −</button>
+        </div>
+        <small>Segure a embreagem (do lado da direção), passe a marcha e solte devagar acelerando. Arrastando o pedal pra cima você acha o ponto. Soltou rápido com pouco giro, o motor morre.</small>
+      </div>
     </div>
     <div id="listaAjustes"></div>
     <label class="ajuste-check"><input id="aj-fps" type="checkbox"> Mostrar quadros por segundo</label>
@@ -1695,6 +1713,12 @@ function colideTrafego(TR, mc, agora) {
       // em ponto morto na largada (contagem) ou parado sem acelerar: giro solto pra fazer a sinfonia
       const vMaxJogo = 250;
       const fisica = estado === 'jogando';
+      const CMs = typeof P3 !== 'undefined' && P3.cambioManual && P3.cambioManual.ativo && modo === 'pedais' ? P3.cambioManual : null;
+      if (CMs) {
+        const girando = CMs.morto && CMs.partida > 0, rpmM = girando ? 520 + Math.abs(Math.sin(agora * 24)) * 260 : cambio.rpm;
+        motor.atualizar(dt, { ativo: jogando && (!CMs.morto || girando), ligado: estado === 'batida', acel: jogando && acel && !CMs.morto, kmh: v * 0.2, kmhMax: vMaxJogo, neutro: estado === 'contagem',
+          rpm: fisica ? rpmM : undefined, marcha: fisica ? Math.max(1, Math.abs(CMs.marcha)) : undefined, trocando: false, evento: null });
+      } else
       motor.atualizar(dt, { ativo: jogando, ligado: estado === 'batida', acel: jogando && acel, kmh: v * 0.2, kmhMax: vMaxJogo, neutro: estado === 'contagem' || (v < 20 && !acel),
         rpm: fisica ? cambio.rpm : undefined, marcha: fisica ? cambio.marcha : undefined, trocando: fisica && cambio.troca > 0, evento: fisica ? cambio.evento : null });
       if (fisica) cambio.evento = null;
@@ -1833,9 +1857,9 @@ function colideTrafego(TR, mc, agora) {
       o.connect(g).connect(mestre);
       o.start(t0); o.stop(t0 + dur + 0.05);
     }
-    function chiado(dur, tipo, f0, f1, v, q) {
+    function chiado(dur, tipo, f0, f1, v, q, atraso) {
       if (!pronto()) return;
-      const t0 = ac.currentTime;
+      const t0 = ac.currentTime + (atraso || 0);
       const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain();
       s.buffer = ruidoBuf; s.loop = true;
       fl.type = tipo; fl.Q.value = q || 1;
@@ -1877,6 +1901,10 @@ function colideTrafego(TR, mc, agora) {
         for (let i = 0; i < 3; i++) nota(2600 + Math.random() * 2000, 0.06, 'triangle', 0.025, 0.03 + i * 0.05);
       },
       bip(final) { nota(final ? 988 : 660, final ? 0.35 : 0.13, 'square', 0.05); },
+      arranhar() { chiado(0.38, 'bandpass', 2400, 1300, 0.42, 1.4); nota(170, 0.3, 'sawtooth', 0.09, 0, 120); nota(3100, 0.25, 'square', 0.02, 0.02, 2600); },
+      engate() { nota(420, 0.04, 'square', 0.05); chiado(0.05, 'highpass', 1800, 1500, 0.08, 1); },
+      partida(seg) { const n = Math.max(3, Math.round((seg || 0.8) / 0.13)); for (let i = 0; i < n; i++) { chiado(0.1, 'lowpass', 520, 300, 0.3, 1, i * 0.13); nota(92, 0.1, 'sawtooth', 0.14, i * 0.13, 70); } },
+      morreu() { nota(58, 0.45, 'sine', 0.42, 0, 30); chiado(0.35, 'lowpass', 400, 90, 0.3, 0.9); },
       fanfarra() { [523, 659, 784, 1047, 1319].forEach((f, i) => nota(f, i === 4 ? 0.7 : 0.16, 'square', 0.05, i * 0.12)); },
       derrota() { [494, 415, 330].forEach((f, i) => nota(f, i === 2 ? 0.5 : 0.18, 'square', 0.045, i * 0.17)); },
       pausar(p) { if (!ac) return; if (p) ac.suspend().catch(() => {}); else if (somCfg.ligado) ac.resume().catch(() => {}); }
@@ -7814,7 +7842,8 @@ void main() {
         const ac = (v - vis.vAnt) / dt; vis.vAnt = v;
         const frJ = modo === 'pedais' && pedal.freio && estado === 'jogando' && v > 40;
         // freando o bico desce; acelerando a traseira agacha; em curva forte o bico afunda um tiquinho (pneu da frente segurando)
-        mola(vis.pitch, (frJ ? -0.055 * Math.min(1, v / 500) : Math.max(-0.035, Math.min(0.035, ac * 4e-5))) - Math.abs(vis.roll.x) * 0.22, 8.5, frJ ? 0.42 : 0.5, dt);
+        vis.acF = (vis.acF || 0) + ((isFinite(ac) ? Math.max(-400, Math.min(400, ac)) : 0) - (vis.acF || 0)) * Math.min(1, dt * 10);   // aceleração filtrada (px/s²)
+        mola(vis.pitch, (frJ ? -0.055 * Math.min(1, v / 500) : Math.max(-0.028, Math.min(0.042, vis.acF * 4.2e-4))) - Math.abs(vis.roll.x) * 0.22, 8.5, frJ ? 0.42 : 0.5, dt);
         // rodas da frente: viram com o volante (e contra-esterçam quando a traseira escorrega)
         const st = modo === 'pedais' ? Math.max(-0.4, Math.min(0.4, dirV * 0.22)) : Math.max(-0.4, Math.min(0.4, vis.rel.x * 0.8));
         mola(vis.steer, estado === 'jogando' ? st : 0, 10, 1, dt);
@@ -8556,37 +8585,61 @@ void main() {
         g.fillStyle = css(P.brilho); g.fillRect(E.x, E.y - 4, E.w, 1); g.fillStyle = css(P.fundo); g.fillRect(E.x, E.y + E.h + 3, E.w, 1); }
       return achatar(c, P);
     }
-    // volante do Golf: 3 raios, aro grosso de couro com costura, o raio de baixo com os dois filetes de alumínio e o emblema VW no miolo
+    // volante do Golf MK4 (igual à foto): aro redondo e grosso de couro (sombreado como um tubo), miolo grande e arredondado
+    // do airbag com o emblema VW, raios de lado largos que descem curvando até o aro, e os dois filetes prateados embaixo
     function spriteVolante(r, P) {
-      const R0 = r * 0.93, esp = Math.max(6, r * 0.14), S = Math.ceil((R0 + esp) * 2 + 6), c = document.createElement('canvas'); c.width = c.height = S;
+      const R0 = r * 0.92, esp = Math.max(7, r * 0.155), S = Math.ceil((R0 + esp) * 2 + 8), c = document.createElement('canvas'); c.width = c.height = S;
       const g = c.getContext('2d'), o = S / 2;
-      // raios de lado (um pouco abaixo do meio, mais grossos perto do miolo)
+      // raios de lado (como na foto): grossos, saem do miolo e vão abrindo em curva pra baixo até o aro
+      const raio = (sx) => {
+        g.beginPath();
+        g.moveTo(o + sx * r * 0.2, o - r * 0.12);
+        g.bezierCurveTo(o + sx * r * 0.5, o - r * 0.1, o + sx * r * 0.78, o - r * 0.08, o + sx * (R0 + esp * 0.2), o - r * 0.02);   // borda de cima: quase reta
+        g.lineTo(o + sx * (R0 + esp * 0.2) * 0.9, o + r * 0.5);                                                                     // encosta no aro
+        g.bezierCurveTo(o + sx * r * 0.66, o + r * 0.42, o + sx * r * 0.42, o + r * 0.3, o + sx * r * 0.22, o + r * 0.3);              // borda de baixo: curva subindo pro miolo
+        g.closePath();
+      };
       for (const sx of [-1, 1]) {
-        poli(g, [[o + sx * r * 0.26, o - r * 0.08], [o + sx * R0, o - r * 0.02], [o + sx * R0, o + r * 0.2], [o + sx * r * 0.26, o + r * 0.26]]); g.fillStyle = css(P.escuro); g.fill();
-        poli(g, [[o + sx * r * 0.26, o - r * 0.08], [o + sx * R0, o - r * 0.02], [o + sx * R0, o + r * 0.0], [o + sx * r * 0.26, o - r * 0.05]]); g.fillStyle = css(P.claro); g.fill();
-        poli(g, [[o + sx * r * 0.26, o + r * 0.23], [o + sx * R0, o + r * 0.17], [o + sx * R0, o + r * 0.2], [o + sx * r * 0.26, o + r * 0.26]]); g.fillStyle = css(P.fundo); g.fill();
+        raio(sx); g.fillStyle = css(P.escuro); g.fill();
+        g.strokeStyle = css(P.medio); g.lineWidth = Math.max(1.5, r * 0.03);
+        g.beginPath(); g.moveTo(o + sx * r * 0.24, o - r * 0.1); g.bezierCurveTo(o + sx * r * 0.5, o - r * 0.085, o + sx * r * 0.78, o - r * 0.065, o + sx * (R0 - esp * 0.3), o - r * 0.01); g.stroke();
+        g.strokeStyle = css(P.fundo); g.lineWidth = Math.max(1.5, r * 0.028);
+        g.beginPath(); g.moveTo(o + sx * (R0 - esp * 0.3) * 0.92, o + r * 0.48); g.bezierCurveTo(o + sx * r * 0.66, o + r * 0.41, o + sx * r * 0.42, o + r * 0.29, o + sx * r * 0.24, o + r * 0.29); g.stroke();
       }
-      // raio de baixo com os dois filetes de alumínio
-      poli(g, [[o - r * 0.17, o + r * 0.24], [o + r * 0.17, o + r * 0.24], [o + r * 0.11, o + R0], [o - r * 0.11, o + R0]]); g.fillStyle = css(P.escuro); g.fill();
-      for (const sx of [-1, 1]) { g.strokeStyle = css(P.alu); g.lineWidth = Math.max(1.2, r * 0.025); g.beginPath(); g.moveTo(o + sx * r * 0.08, o + r * 0.36); g.lineTo(o + sx * r * 0.055, o + R0 - esp * 0.4); g.stroke(); }
-      // miolo (bolsa do airbag): forma arredondada, borda escura e brilho em cima
-      rret(g, o - r * 0.33, o - r * 0.25, r * 0.66, r * 0.56, r * 0.2); g.fillStyle = css(P.fundo); g.fill();
-      rret(g, o - r * 0.31, o - r * 0.23, r * 0.62, r * 0.52, r * 0.18); g.fillStyle = css(P.escuro); g.fill();
-      g.strokeStyle = css(P.medio); g.lineWidth = 1; g.beginPath(); g.arc(o, o + r * 0.6, r * 0.78, Math.PI * 1.36, Math.PI * 1.64); g.stroke();
-      // emblema VW: aro cromado, fundo azul-escuro e as letras V e W cromadas
-      const bR = Math.max(5, r * 0.12), by = o + r * 0.03;
-      g.beginPath(); g.arc(o, by, bR + 1.5, 0, Math.PI * 2); g.fillStyle = css(P.alu); g.fill();
-      g.beginPath(); g.arc(o, by, bR, 0, Math.PI * 2); g.fillStyle = css(lerpC(P.fundo, P.azul, 0.55)); g.fill();
-      g.strokeStyle = css(P.reflexo); g.lineWidth = Math.max(1, bR * 0.16); g.lineJoin = 'miter';
-      g.beginPath(); g.moveTo(o - bR * 0.55, by - bR * 0.72); g.lineTo(o, by + bR * 0.08); g.lineTo(o + bR * 0.55, by - bR * 0.72); g.stroke();
-      g.beginPath(); g.moveTo(o - bR * 0.8, by - bR * 0.25); g.lineTo(o - bR * 0.4, by + bR * 0.72); g.lineTo(o, by + bR * 0.1); g.lineTo(o + bR * 0.4, by + bR * 0.72); g.lineTo(o + bR * 0.8, by - bR * 0.25); g.stroke();
-      // aro: couro grosso, apoios de polegar nas 9 e 3, costura por dentro e o brilho de cima
-      g.beginPath(); g.arc(o, o, R0, 0, Math.PI * 2); g.strokeStyle = css(P.fundo); g.lineWidth = esp + 2; g.stroke();
+      // raio de baixo: largo, desce do miolo e abre até o aro (sobram duas janelinhas embaixo, dos lados dele)
+      g.beginPath(); g.moveTo(o - r * 0.17, o + r * 0.26); g.lineTo(o + r * 0.17, o + r * 0.26);
+      g.bezierCurveTo(o + r * 0.17, o + r * 0.55, o + r * 0.26, o + r * 0.72, o + r * 0.3, o + R0); g.lineTo(o - r * 0.3, o + R0);
+      g.bezierCurveTo(o - r * 0.26, o + r * 0.72, o - r * 0.17, o + r * 0.55, o - r * 0.17, o + r * 0.26); g.closePath(); g.fillStyle = css(P.escuro); g.fill();
+      g.strokeStyle = css(P.fundo); g.lineWidth = Math.max(1.2, r * 0.022);
+      for (const sx of [-1, 1]) { g.beginPath(); g.moveTo(o + sx * r * 0.17, o + r * 0.3); g.bezierCurveTo(o + sx * r * 0.17, o + r * 0.55, o + sx * r * 0.26, o + r * 0.72, o + sx * r * 0.3, o + R0 - esp * 0.3); g.stroke(); }
+      // plaquinha prateada no raio de baixo (como na foto)
+      rret(g, o - r * 0.07, o + r * 0.62, r * 0.14, Math.max(2, r * 0.045), r * 0.02); g.fillStyle = css(P.alu2); g.fill();
+      g.fillStyle = css(P.alu); g.fillRect(Math.round(o - r * 0.05), Math.round(o + r * 0.62), Math.round(r * 0.1), 1);
+      // miolo do airbag: forma bem arredondada (mais larga em cima), borda escura, um vinco e o brilho de cima
+      const miolo = (k) => { g.beginPath(); const N = 48; for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+        const rx = r * 0.36 * k * (sa < 0 ? 1.0 : 0.96 - 0.08 * sa), ry = r * (sa < 0 ? 0.3 : 0.32) * k, e = 2.15;
+        const x = o + Math.sign(ca) * Math.abs(ca) ** (2 / e) * rx, y = o + r * 0.04 + Math.sign(sa) * Math.abs(sa) ** (2 / e) * ry; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.closePath(); };
+      miolo(1.06); g.fillStyle = css(P.fundo); g.fill();
+      miolo(1); g.fillStyle = css(P.escuro); g.fill();
+      miolo(0.86); g.strokeStyle = css(P.medio); g.lineWidth = 1; g.stroke();
+      g.save(); miolo(0.98); g.clip(); g.fillStyle = css(P.medio); g.beginPath(); g.ellipse(o - r * 0.06, o - r * 0.2, r * 0.26, r * 0.07, -0.08, 0, Math.PI * 2); g.fill(); g.restore();
+      // emblema VW: aro cromado duplo, fundo azul-escuro, letras cromadas
+      const bR = Math.max(6, r * 0.15), by = o + r * 0.03;
+      g.beginPath(); g.arc(o, by, bR + 2, 0, Math.PI * 2); g.fillStyle = css(P.alu2); g.fill();
+      g.beginPath(); g.arc(o, by, bR + 1, 0, Math.PI * 2); g.fillStyle = css(P.alu); g.fill();
+      g.beginPath(); g.arc(o, by, bR - 0.5, 0, Math.PI * 2); g.fillStyle = css(lerpC(P.fundo, P.azul, 0.6)); g.fill();
+      g.strokeStyle = css(P.reflexo); g.lineWidth = Math.max(1.1, bR * 0.17); g.lineJoin = 'round';
+      g.beginPath(); g.moveTo(o - bR * 0.52, by - bR * 0.74); g.lineTo(o, by + bR * 0.06); g.lineTo(o + bR * 0.52, by - bR * 0.74); g.stroke();
+      g.beginPath(); g.moveTo(o - bR * 0.82, by - bR * 0.22); g.lineTo(o - bR * 0.42, by + bR * 0.74); g.lineTo(o, by + bR * 0.12); g.lineTo(o + bR * 0.42, by + bR * 0.74); g.lineTo(o + bR * 0.82, by - bR * 0.22); g.stroke();
+      // aro: tubo de couro bem redondo — contorno escuro, corpo, faixa clara em cima (luz do para-brisa) e sombra por dentro
+      g.beginPath(); g.arc(o, o, R0, 0, Math.PI * 2); g.strokeStyle = css(P.fundo); g.lineWidth = esp + 3; g.stroke();
       g.beginPath(); g.arc(o, o, R0, 0, Math.PI * 2); g.strokeStyle = css(P.escuro); g.lineWidth = esp; g.stroke();
-      for (const a0 of [Math.PI * 0.94, -Math.PI * 0.06]) { g.beginPath(); g.arc(o, o, R0, a0, a0 + Math.PI * 0.12); g.strokeStyle = css(P.escuro); g.lineWidth = esp * 1.22; g.stroke(); }
-      g.beginPath(); g.arc(o, o, R0 + esp * 0.3, Math.PI * 1.1, Math.PI * 1.9); g.strokeStyle = css(P.medio); g.lineWidth = Math.max(1.5, esp * 0.22); g.stroke();
-      g.beginPath(); g.arc(o, o, R0 + esp * 0.3, Math.PI * 1.34, Math.PI * 1.52); g.strokeStyle = css(P.brilho); g.lineWidth = 1.2; g.stroke();
-      g.fillStyle = css(P.medio); for (let a = 0; a < 72; a++) { const aa = a / 72 * Math.PI * 2; if (a % 2) g.fillRect(Math.round(o + Math.cos(aa) * (R0 - esp * 0.32)), Math.round(o + Math.sin(aa) * (R0 - esp * 0.32)), 1, 1); }
+      g.beginPath(); g.arc(o, o, R0 + esp * 0.18, 0, Math.PI * 2); g.strokeStyle = css(P.medio); g.lineWidth = esp * 0.34; g.stroke();
+      g.beginPath(); g.arc(o, o, R0 - esp * 0.32, 0, Math.PI * 2); g.strokeStyle = css(P.fundo); g.lineWidth = Math.max(1.2, esp * 0.16); g.stroke();
+      g.beginPath(); g.arc(o, o, R0 + esp * 0.2, Math.PI * 1.08, Math.PI * 1.92); g.strokeStyle = css(P.claro); g.lineWidth = Math.max(1.5, esp * 0.2); g.stroke();
+      g.beginPath(); g.arc(o, o, R0 + esp * 0.22, Math.PI * 1.3, Math.PI * 1.55); g.strokeStyle = css(P.brilho); g.lineWidth = Math.max(1.2, esp * 0.12); g.stroke();
+      // costura por dentro do aro
+      g.fillStyle = css(P.medio); for (let a = 0; a < 90; a++) { const aa = a / 90 * Math.PI * 2; if (a % 2) g.fillRect(Math.round(o + Math.cos(aa) * (R0 - esp * 0.2)), Math.round(o + Math.sin(aa) * (R0 - esp * 0.2)), 1, 1); }
       return achatar(c, P);
     }
     // mão segurando o aro (dedos por cima, dedão por dentro). lado = -1 esquerda, 1 direita
@@ -8676,7 +8729,7 @@ void main() {
     let kmRodado = 0, ultT = 0;
     // posição da bola do câmbio no H: R | 1 3 5 em cima, 2 4 6 embaixo, ponto morto no meio
     function posH(m) {
-      if (m === -1 || m === 'R') return [-1.6, -1];
+      if (m === -1 || m === 'R') return [-2, -1];
       if (!m) return [0, 0];
       return [((m - 1) >> 1) - 1, m % 2 ? -1 : 1];
     }
@@ -8980,6 +9033,31 @@ void main() {
 #editorHud .eh-caixa { position: absolute; border: 2px dashed rgba(244, 198, 78, 0.9); background: rgba(244, 198, 78, 0.08); pointer-events: none; }
 #editorHud .eh-caixa.arrastando { border-style: solid; background: rgba(244, 198, 78, 0.2); }
 /* aceleração automática (liga/desliga na partida) */
+/* ===== câmbio manual: embreagem, alavanca em H, + e −, partida ===== */
+#hud.p3hud .emb-wrap { position: absolute; left: max(14px, env(safe-area-inset-left, 0px)); bottom: 108px; width: 64px; height: 116px; z-index: 3; pointer-events: none; }
+.emb-trilho { position: absolute; left: 26px; top: 4px; width: 12px; bottom: 4px; border-radius: 6px; background: rgba(14, 14, 18, 0.55); border: 1.5px solid rgba(255, 255, 255, 0.2); }
+.emb-ponto { position: absolute; left: -1px; right: -1px; top: 30%; height: 28%; border-radius: 3px; background: rgba(217, 178, 58, 0.42); }
+.emb-pe { position: absolute; left: 3px; top: 0; width: 58px; height: 42px; display: grid; place-items: center; border-radius: 9px; background: repeating-linear-gradient(0deg, #3a3d45 0 4px, #2a2c32 4px 7px); border: 2px solid #8ea1bb; color: #dbe4f2; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.55); transform: translateY(calc(var(--emb, 0) * 70px)); }
+.emb-pe b { font: 700 12px 'Pixelify Sans', 'Courier New', monospace; letter-spacing: 0.06em; padding: 1px 5px; border-radius: 4px; background: rgba(14, 14, 18, 0.7); }
+.emb-wrap.ativo .emb-pe { border-color: #d9e6fa; filter: brightness(1.35) drop-shadow(0 0 6px rgba(160, 190, 240, 0.7)); }
+#hud.p3hud .controles.invertido .emb-wrap { left: auto; right: max(14px, env(safe-area-inset-right, 0px)); }
+#hud.p3hud .cambio-h { position: absolute; right: max(12px, env(safe-area-inset-right, 0px)); bottom: 106px; width: 108px; height: 108px; z-index: 3; pointer-events: none; border-radius: 14px; background: rgba(14, 14, 18, 0.5); border: 1.5px solid rgba(255, 255, 255, 0.16); }
+.cambio-h svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cambio-bola { position: absolute; left: 60px; top: 54px; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #d49a68, #7a321c 62%, #4a1a0e); border: 2.5px solid #cfd4dc; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.55); }
+.cambio-h.ativo .cambio-bola { filter: brightness(1.25); box-shadow: 0 0 10px rgba(244, 198, 78, 0.8); }
+.cambio-h.arranhou { animation: arranhou 0.25s linear 2; }
+@keyframes arranhou { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+#hud.p3hud .cambio-seq { position: absolute; right: max(12px, env(safe-area-inset-right, 0px)); bottom: 106px; width: 62px; height: 108px; z-index: 3; pointer-events: none; }
+.cseq { position: absolute; left: 0; width: 62px; height: 44px; display: grid; place-items: center; border-radius: 10px; background: rgba(14, 14, 18, 0.6); border: 2px solid rgba(255, 255, 255, 0.28); color: #F4C64E; font: 700 26px 'Pixelify Sans', 'Courier New', monospace; }
+#btMarchaMais { top: 0; } #btMarchaMenos { bottom: 0; }
+.cseq.ativo { filter: brightness(1.6); transform: scale(0.94); }
+#cambioSeqM { position: absolute; right: 70px; top: 38px; font: 700 22px 'Pixelify Sans', 'Courier New', monospace; color: #F4C64E; text-shadow: 2px 2px 0 #000; }
+#hud.p3hud .controles.invertido .cambio-h, #hud.p3hud .controles.invertido .cambio-seq { right: auto; left: max(12px, env(safe-area-inset-left, 0px)); }
+#hud.p3hud .controles.invertido #cambioSeqM { right: auto; left: 70px; }
+.bt-partida { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); z-index: 8; pointer-events: auto; padding: 14px 24px; border: 0; border-radius: 12px; background: #F4C64E; color: #1b1405; font: 700 19px 'Pixelify Sans', 'Courier New', monospace; letter-spacing: 0.05em; box-shadow: 0 4px 0 #8a6a14, 0 0 24px rgba(244, 198, 78, 0.55); -webkit-tap-highlight-color: transparent; }
+.bt-partida:active { transform: translate(-50%, -46%); box-shadow: 0 1px 0 #8a6a14; }
+.bt-partida.girando { background: #d9d4c4; animation: arranhou 0.12s linear infinite; }
+.dica-manual { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); z-index: 6; pointer-events: none; padding: 8px 14px; border-radius: 9px; background: rgba(14, 14, 18, 0.8); border: 1.5px solid rgba(217, 178, 58, 0.75); color: #F4C64E; font: 700 13px 'Pixelify Sans', 'Courier New', monospace; text-align: center; max-width: 86vw; line-height: 1.35; }
 #btAuto { position: absolute; z-index: 6; pointer-events: auto; width: 46px; height: 22px; padding: 0; border: 0; background: #5b5d63; opacity: 0.5; color: #C9C6BE; display: grid; place-items: center; touch-action: none; -webkit-tap-highlight-color: transparent;
   clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px); }
 #btAuto::before { content: ''; position: absolute; inset: 1px; background: #232428; clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px); }
@@ -9124,7 +9202,7 @@ void main() {
     }
     const avisados = { P: null, set: null };
     // ---- controles no lugar que você escolheu (editor na pausa) ----
-    const HUD_CTRL = [['btEsq', 'Seta esquerda'], ['btDir', 'Seta direita'], ['volante', 'Volante'], ['btFreio', 'Freio'], ['btAcel', 'Acelerador'], ['btRe', 'Ré'], ['btBuzina', 'Buzina'], ['btAuto', 'AUTO'], ['relogioArte', 'Velocímetro']];
+    const HUD_CTRL = [['btEsq', 'Seta esquerda'], ['btDir', 'Seta direita'], ['volante', 'Volante'], ['btFreio', 'Freio'], ['btAcel', 'Acelerador'], ['btRe', 'Ré'], ['btBuzina', 'Buzina'], ['btAuto', 'AUTO'], ['relogioArte', 'Velocímetro'], ['embWrap', 'Embreagem'], ['cambioH', 'Câmbio'], ['cambioSeq', 'Marchas + e −']];
     let hudPos = {};
     try { hudPos = JSON.parse(localStorage.getItem('drift_hudpos') || '{}') || {}; } catch (e) { hudPos = {}; }
     const offDe = (id) => hudPos[id] || [0, 0];
@@ -9188,6 +9266,15 @@ void main() {
         rel.style.display = P3.visao === '1p' ? 'none' : '';
         const rc = (id) => { const e = document.getElementById(id); if (!e) return null; const r0 = e.getBoundingClientRect(); if (r0.width <= 4) return null; const o = offDe(id); return { left: r0.left - o[0], right: r0.right - o[0], top: r0.top - o[1], bottom: r0.bottom - o[1], width: r0.width, height: r0.height }; };
         const S = [rc('btEsq'), rc('btDir'), rc('volante')].filter(Boolean), Pd = [rc('btFreio'), rc('btAcel')].filter(Boolean);
+        // câmbio manual: em pé a embreagem fica em cima das setas; deitado ela vai pro lado das setas (em cima delas cairia no retrovisor)
+        const embEl = document.getElementById('embWrap'), manOn = !!(P3.cambioManual && P3.cambioManual.ativo && embEl && !embEl.hidden), deit = R.width > R.height * 1.15, inv = !!document.querySelector('.controles.invertido');
+        if (embEl) {
+          if (manOn && deit && S.length) {
+            const sL = Math.min(...S.map((r) => r.left)), sR = Math.max(...S.map((r) => r.right)), sB = Math.max(...S.map((r) => r.bottom));
+            Object.assign(embEl.style, inv ? { left: 'auto', right: Math.round(R.right - sL + 12) + 'px' } : { left: Math.round(sR - R.left + 12) + 'px', right: 'auto' }, { bottom: Math.round(R.bottom - sB) + 'px' });
+          } else Object.assign(embEl.style, { left: '', right: '', bottom: '' });
+        }
+        const S0 = S.slice(); if (manOn && deit) { const re = rc('embWrap'); if (re) S.push(re); }
         let x0 = R.width * 0.5 - 35, x1 = R.width * 0.5 + 35, base = 22;
         if (S.length && Pd.length) {
           const sL = Math.min(...S.map((r) => r.left)), sR = Math.max(...S.map((r) => r.right)), pL = Math.min(...Pd.map((r) => r.left)), pR = Math.max(...Pd.map((r) => r.right));
@@ -9199,8 +9286,10 @@ void main() {
         if (w < 52) { w = 70; base = Math.round(R.bottom - Math.min(...S.concat(Pd).map((r) => r.top)) + 6); x0 = R.width / 2 - 35; x1 = R.width / 2 + 35; }
         if (el.bz) {   // buzina: em cima das setas, no meio delas
           el.bz.style.display = P3.visao === '1p' ? 'none' : '';
-          if (S.length) { const sL = Math.min(...S.map((r) => r.left)), sR = Math.max(...S.map((r) => r.right)), sT = Math.min(...S.map((r) => r.top));
-            Object.assign(el.bz.style, { left: Math.round((sL + sR) / 2 - R.left - 25) + 'px', bottom: Math.round(R.bottom - sT + 10) + 'px', top: 'auto', right: 'auto' }); }
+          if (S0.length) { const sL = Math.min(...S0.map((r) => r.left)), sR = Math.max(...S0.map((r) => r.right)), sT = Math.min(...S0.map((r) => r.top));
+            // câmbio manual em pé: a embreagem fica em cima da seta de fora, então a buzina vai pra cima da seta de dentro
+            const xB = manOn && !deit ? (inv ? sL + 28 : sR - 28) : (sL + sR) / 2;
+            Object.assign(el.bz.style, { left: Math.round(xB - R.left - 25) + 'px', bottom: Math.round(R.bottom - sT + 10) + 'px', top: 'auto', right: 'auto' }); }
         }
         Object.assign(rel.style, { width: w + 'px', height: Math.round(w * 122 / 140) + 'px', left: Math.round((x0 + x1) / 2 - w / 2) + 'px', bottom: base + 'px' });
         if (el.au) {   // AUTO: pequeno, em cima do velocímetro (longe do acelerador)
@@ -9406,7 +9495,7 @@ void main() {
       g.beginPath(); g.arc(cx, cy, rr, A0r + VAR * 7 / 9, A0r + VAR); g.strokeStyle = 'rgba(220, 50, 40, 0.55)'; g.lineWidth = 8; g.stroke();
       g.beginPath(); g.arc(cx, cy, rr, A0r, A0r + VAR * v); g.strokeStyle = corte ? '#ff3b2f' : v > 7 / 9 ? '#ff5a3c' : '#F4C64E'; g.lineWidth = 8; g.stroke();
       for (let i = 0; i <= 9; i++) { const a = A0r + VAR * i / 9; g.strokeStyle = i >= 7 ? '#ff6a58' : '#EDEAE2'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx + Math.cos(a) * (rr - 9), cy + Math.sin(a) * (rr - 9)); g.lineTo(cx + Math.cos(a) * (rr - 15), cy + Math.sin(a) * (rr - 15)); g.stroke(); }
-      const marcha = re ? 'R' : (typeof cambio !== 'undefined' ? String(cambio.marcha) : '1');
+      const marcha = P3.cambioManual && P3.cambioManual.ativo ? P3.cambioManual.rotulo() : re ? 'R' : (typeof cambio !== 'undefined' ? String(cambio.marcha) : '1');
       g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillStyle = '#F4C64E'; g.font = "700 36px 'Pixelify Sans', 'Courier New', monospace"; g.fillText(marcha, cx, cy - 10);
       g.fillStyle = '#FFFFFF'; g.font = "700 30px 'Pixelify Sans', 'Courier New', monospace"; g.fillText(String(kmh), cx, cy + 26);
@@ -9423,7 +9512,7 @@ void main() {
       const v = Math.max(0, Math.min(RMAX * 1000, ultimo.giro)) / 1000, a = A0 + VARRE * v / RMAX;
       tg.clearRect(0, 0, 236, 236); tg.drawImage(tacoFundo, 0, 0);
       // marcha e velocidade digitais
-      const marcha = re ? 'R' : (typeof cambio !== 'undefined' ? String(cambio.marcha) : '1');
+      const marcha = P3.cambioManual && P3.cambioManual.ativo ? P3.cambioManual.rotulo() : re ? 'R' : (typeof cambio !== 'undefined' ? String(cambio.marcha) : '1');
       tg.textAlign = 'center'; tg.textBaseline = 'middle';
       tg.fillStyle = '#F4C64E'; tg.font = "700 40px 'Pixelify Sans', 'Courier New', monospace"; tg.fillText(marcha, cx, cy + 34);
 
@@ -9883,6 +9972,7 @@ void main() {
     estat = { raspoes: 0, vMax: 0, chegadaT: 0 };
     car.vel = 0; car.vLat = 0; car.bico = 0; car.psi = car.pS = car.pC = 0; car.parado = false; direcao.valor = 0; cambio.marcha = 1; cambio.troca = 0; cambio.rpm = MARCHA_LENTA; cambio.evento = null; volanteMostrado = 99; tutPasso = 0; tutT = 0; tutMexeu = false;
     trafego = novoTrafego(); causaBatida = null;
+    if (P3.cambioManual) P3.cambioManual.reset();
     transito = [];
     for (let i = 0; i < 9; i++) transito.push({ s: 150 + i * 330 + Math.random() * 120, v: 250 + Math.random() * 150, faixa: Math.random() < 0.5 ? 0 : 1, cor: CORES_CARRO[i % CORES_CARRO.length] });
     cam = { x: car.x, y: car.y - (FRAC - 0.5) * VH, ang: 0 };
@@ -9900,7 +9990,7 @@ void main() {
   const direcao = { tipo: store.get('drift_direcao', 'setas') === 'volante' ? 'volante' : 'setas', lado: store.get('drift_lado_direcao', 'esq') === 'dir' ? 'dir' : 'esq', valor: 0, alvo: 0 };
   const pedal = { acel: false, freio: false, re: false };
   let mostrandoRe = false;
-  const teclas = { acel: false, freio: false, re: false, esq: false, dir: false };
+  const teclas = { acel: false, freio: false, re: false, esq: false, dir: false, emb: false };
   const toquesPedal = new Map(), toquesDir = new Map();
   let ultimoToque = -9;
   const dedos = new Map(); // dedo ou tecla -> lado (-1 esquerda, 1 direita, 0 automático)
@@ -10058,6 +10148,7 @@ void main() {
   const soltarTudo = () => {
     dedos.clear(); precisaSoltar = false;
     toquesPedal.clear(); toquesDir.clear();
+    if (P3.soltarExtra) P3.soltarExtra();
     for (const k in teclas) teclas[k] = false;
     atualizarPedais(); atualizarDirecao();
   };
@@ -10171,6 +10262,219 @@ void main() {
     if (acel && m === 1 && kmh < 28) alvo = Math.max(alvo, 3000 + kmh * 70); // embreagem patinando na saída
     cambio.rpm += (alvo - cambio.rpm) * Math.min(1, (cambio.troca > 0 ? 26 : 16) * h);
   }
+
+  // ===================== CÂMBIO MANUAL COM EMBREAGEM =====================
+  // Motor e roda são duas coisas: a embreagem liga os dois. Apertada (ou em ponto morto) o motor gira solto;
+  // soltando ela patina (passa força até o limite dela) e, quando os giros se igualam, trava e eles andam juntos.
+  const RE_KMH = 36;                // ré: km/h no corte
+  const I_MOTOR = 0.18;             // inércia do motor + volante (kg·m²): em ponto morto sobe do giro lento ao corte em ~1 s
+  const EMB_CAP = 470;              // torque que a embreagem segura toda solta (N·m)
+  const man = {
+    ativo: store.get('drift_cambio', 'auto') === 'manual', seq: store.get('drift_alavanca', 'h') === 'seq',
+    emb: 0, embAlvo: 0, dedoEmb: null, embY0: 0, marcha: 0, rpm: MARCHA_LENTA, morto: false, partida: 0, travado: false, patinando: false,
+    alav: [0, 0], dedoAlav: null, alavIni: null, bloqueio: 0, ultArranhou: -9, dica: '', dicaT: 0, tut: store.get('drift_manual_tut', false) === true, tutPasso: 0,
+    get embreagem() { return this.emb; },
+    get arrasto() { return this.dedoAlav !== null ? this.alav : null; },
+    posicao() { return this.marcha; },
+    rotulo() { return this.marcha === -1 ? 'R' : this.marcha === 0 ? 'N' : String(this.marcha); },
+    reset() { this.emb = 0; this.embAlvo = 0; this.dedoEmb = null; this.marcha = 0; this.rpm = MARCHA_LENTA; this.morto = false; this.partida = 0; this.alav = [0, 0]; this.dedoAlav = null; this.bloqueio = 0; this.tutPasso = 0; this.dica = ''; },
+  };
+  P3.cambioManual = man;
+  const COL_H = { '-1': -2, 1: -1, 2: -1, 3: 0, 4: 0, 5: 1, 6: 1 };
+  const posMarcha = (m) => m === 0 ? [0, 0] : m === -1 ? [-2, -1] : [COL_H[m], m % 2 ? -1 : 1];
+  const marchaDaPos = (x, y) => { if (Math.abs(y) < 0.7) return 0; const c = Math.round(x); if (c === -2) return y < 0 ? -1 : 0; return c * 2 + 3 + (y > 0 ? 1 : 0); };
+  function dicaManual(txt, seg) { man.dica = txt; man.dicaT = seg || 2.6; }
+  // engatar: precisa da embreagem apertada (senão arranha); a ré só com o carro quase parado
+  function engatar(nova) {
+    if (nova === man.marcha) return true;
+    if (nova === 0) { man.marcha = 0; return true; }
+    const kmh = (car.vel || 0) * 0.2;
+    let motivo = '';
+    if (man.emb < 0.62 && !man.morto) motivo = 'ARRANHOU! PISA NA EMBREAGEM';
+    else if (nova === -1 && kmh > 6) motivo = 'PARA O CARRO PRA ENGATAR A RÉ';
+    else if (nova > 0 && kmh < -4) motivo = 'PARA O CARRO ANTES DE ENGATAR';
+    if (motivo) {
+      if (relogio - man.ultArranhou > 0.5) { man.ultArranhou = relogio; som.arranhar(); popup(motivo, 'rosa'); const el = $('cambioH'); el.classList.remove('arranhou'); void el.offsetWidth; el.classList.add('arranhou'); if (!reduzMovimento) tremor = Math.max(tremor, 0.08); }
+      return false;
+    }
+    man.marcha = nova; som.engate();
+    return true;
+  }
+  P3.engatar = engatar;
+  function darPartida() {
+    if (!man.morto || man.partida > 0) return;
+    if (man.marcha !== 0 && man.emb < 0.62) { dicaManual('PISE NA EMBREAGEM (OU PONTO MORTO) PRA DAR A PARTIDA'); som.arranhar(); return; }
+    man.partida = 0.85; som.partida(0.85);
+  }
+  function passoManual(h) {
+    // pedal da embreagem: segue o dedo; sem dedo ele sobe rápido (tirou o pé)
+    const alvoE = man.dedoEmb !== null ? man.embAlvo : (teclas.emb ? 1 : 0);
+    man.emb += Math.max(-h / 0.12, Math.min(h / 0.05, alvoE - man.emb));
+    man.emb = Math.max(0, Math.min(1, man.emb));
+    // quanto a embreagem já pega: nada até o pedal subir uns 20%, pega forte perto do fim (o "ponto" fica no meio)
+    const c0 = Math.max(0, Math.min(1, ((1 - man.emb) - 0.2) / 0.55)), cap = c0 * c0 * (3 - 2 * c0);
+    const m = man.marcha, thr = pedal.acel && !man.morto ? 1 : 0;
+    const vMs = car.vel / M_PARA_PX, sgV = Math.abs(vMs) < 1e-3 ? 0 : Math.sign(vMs);
+    const G = m === 0 ? 0 : (2 * Math.PI * CORTE / 60) / ((m === -1 ? -RE_KMH : MARCHAS[m]) / 3.6);   // rad/s do motor por m/s do carro
+    let wE = man.rpm * Math.PI / 30;
+    // motor de arranque
+    if (man.morto && man.partida > 0) {
+      man.partida -= h; wE = (280 + Math.abs(Math.sin(t * 38)) * 160) * Math.PI / 30;
+      if (man.partida <= 0) { man.morto = false; wE = 1350 * Math.PI / 30; popup('PEGOU!', 'ouro'); }
+    }
+    const rpm0 = wE * 30 / Math.PI;
+    // torque do motor no giro atual (N·m): pé no fundo menos o atrito; a lenta segura o giro sozinha
+    let Te;
+    if (!man.morto) {
+      Te = (rpm0 >= CORTE ? 0 : thr * TORQUE * torqueJDM(Math.max(1000, rpm0))) - (14 + 0.0085 * rpm0);
+      Te += Math.max(0, (MARCHA_LENTA + 120 - rpm0) * 0.42);
+    } else Te = man.partida > 0 ? 0 : -(6 + 0.02 * rpm0);
+    // resistência no carro (ar, rolamento, freio) sempre contra o movimento
+    const F_FREIO = 430 / M_PARA_PX * MASSA, FMAX = ADERENCIA_MAX * MASSA;
+    let Fres = arrasto() / M_PARA_PX * MASSA * sgV + (pedal.freio ? F_FREIO * sgV : 0);
+    if (man.morto && man.partida <= 0 && G !== 0 && cap > 0.5) Fres += 1800 * sgV;                     // desligado engatado: o motor segura o carro
+    let Tc = 0;
+    man.travado = false; man.patinando = false;
+    if (G !== 0 && cap > 0.001) {
+      const wW = G * vMs, Tcap = cap * EMB_CAP;
+      const Tlock = (MASSA * Te / (I_MOTOR * G) + Fres) / (G + MASSA / (I_MOTOR * G));
+      if (Math.abs(wE - wW) < 30 && Math.abs(Tlock) <= Tcap && Math.abs(Tlock * G) <= FMAX) { Tc = Tlock; man.travado = true; }
+      else Tc = Math.sign((wE - wW) || Tlock || 1) * Tcap;
+      if (Math.abs(Tc * G) > FMAX) { Tc = Math.sign(Tc) * FMAX / Math.abs(G); man.patinando = !!thr; man.travado = false; }
+    }
+    // carro
+    const Fmotor = Tc * G;
+    let vNovo;
+    if (pedal.freio && sgV === 0 && Math.abs(Fmotor) < F_FREIO) vNovo = 0;               // freio segura o carro parado
+    else if (sgV === 0 && Math.abs(Fmotor) < ROLAMENTO * MASSA * 9.81) vNovo = 0;         // parado sem força pra sair
+    else {
+      let acc = (Fmotor - Fres) / MASSA + (vacuo > 0 && thr && vMs > 0 ? 170 / M_PARA_PX : 0);
+      vNovo = vMs + acc * h;
+      if (sgV !== 0 && Math.sign(vNovo) !== sgV && Math.abs(Fmotor) < Math.abs(Fres)) vNovo = 0;   // ar/freio não invertem o carro
+    }
+    vNovo = Math.max(-RE_KMH / 3.6 * 1.05, Math.min(V_TOPO * 1.08 / M_PARA_PX, vNovo));
+    // motor
+    if (man.travado) wE = G * vNovo;
+    else if (!(man.morto && man.partida > 0)) wE += (Te - Tc) / I_MOTOR * h;
+    if (vNovo === 0 && man.travado) wE = 0;
+    wE = Math.max(0, wE);
+    let rpm = wE * 30 / Math.PI;
+    // morreu: giro caiu demais (soltou rápido, marcha alta parado, freou até parar engatado)
+    if (!man.morto && rpm < 400) {
+      man.morto = true; rpm = 0; som.morreu(); popup('O MOTOR MORREU!', 'rosa'); if (!reduzMovimento) tremor = Math.max(tremor, 0.18);
+      dicaManual('PISE NA EMBREAGEM E DÊ A PARTIDA', 3.5);
+    }
+    // no tranco: desligado, descendo engatado e soltando a embreagem com o carro andando
+    if (man.morto && man.partida <= 0 && G !== 0 && cap > 0.7 && Math.abs(G * vNovo) * 30 / Math.PI > 900) { man.morto = false; rpm = Math.abs(G * vNovo) * 30 / Math.PI; popup('PEGOU NO TRANCO!', 'ouro'); }
+    man.rpm = rpm;
+    car.vel = vNovo * M_PARA_PX; car.parado = false;
+    // o resto do jogo (som, painel, relógio) lê o giro e a marcha daqui
+    cambio.rpm = rpm; cambio.marcha = Math.max(1, Math.abs(m)); cambio.troca = 0; cambio.batendo = thr && rpm >= CORTE - 40 ? 0.1 : 0;
+    // tutorial da primeira vez
+    if (!man.tut && estado === 'jogando') {
+      const kmh = car.vel * 0.2;
+      if (man.tutPasso === 0) { dicaManual('SEGURE A EMBREAGEM (EMB) ↙', 0.5); if (man.emb > 0.85) man.tutPasso = 1; }
+      else if (man.tutPasso === 1) { dicaManual(man.seq ? 'COM ELA APERTADA, TOQUE NO + PRA ENGATAR A 1ª' : 'COM ELA APERTADA, ARRASTE A BOLA PRA 1ª ↖', 0.5); if (man.marcha === 1) man.tutPasso = 2; }
+      else if (man.tutPasso === 2) { dicaManual('ACELERE E VÁ SOLTANDO A EMBREAGEM DEVAGAR (ARRASTE PRA CIMA)', 0.5); if (kmh > 25 && man.emb < 0.1) man.tutPasso = 3; }
+      else if (man.tutPasso === 3) { dicaManual('ISSO! PRA TROCAR: EMBREAGEM, MARCHA, SOLTA', 3); man.tut = true; store.set('drift_manual_tut', true); }
+    }
+    if (thr && m === 0 && !man.morto && Math.abs(car.vel) < 20 && man.tut && relogio - (man.dicaNeutro || -9) > 6) { man.dicaNeutro = relogio; dicaManual('PONTO MORTO: ENGATE UMA MARCHA'); }
+  }
+  // ---- toques: embreagem, alavanca em H, + e − (vêm do roteador de toques) ----
+  P3.controlesExtra = () => !man.ativo || modo !== 'pedais' ? [] : [['embWrap', 'emb']].concat(man.seq ? [['btMarchaMais', 'mais'], ['btMarchaMenos', 'menos']] : [['cambioH', 'alav']]);
+  const PASSO_H = { x: 24, y: 36 };
+  function moverAlavanca(dx, dy) {
+    // a bola só anda pelo H: no trilho do meio vai pros lados; pra entrar numa marcha tem que estar na frente dela
+    const ax = man.alavIni[0] + dx / PASSO_H.x, ay = man.alavIni[1] + dy / PASSO_H.y, TRILHO = 0.14;
+    let [kx, ky] = man.alav;
+    if (Math.abs(ky) > TRILHO) ky = Math.max(-1, Math.min(kx === -2 ? 0 : 1, ay));        // dentro da marcha: só sobe/desce
+    else {
+      kx = Math.max(-2, Math.min(1, ax));
+      const col = Math.round(kx);
+      if (Math.abs(ay) > TRILHO && Math.abs(kx - col) < 0.35 && !(col === -2 && ay > 0)) { kx = col; ky = Math.max(-1, Math.min(col === -2 ? 0 : 1, ay)); }
+      else ky = Math.max(-TRILHO, Math.min(TRILHO, ay));
+    }
+    // chegou no fundo da marcha: engata (sem embreagem arranha e a bola não entra)
+    const nova = marchaDaPos(kx, ky);
+    if (nova !== man.marcha) { if (nova === 0) engatar(0); else if (!engatar(nova)) ky = Math.sign(ky) * 0.55; }
+    man.alav = [kx, ky];
+  }
+  P3.toqueExtra = (e, id, tipo) => {
+    if (tipo === 'emb') { man.dedoEmb = e.pointerId; man.embY0 = e.clientY; man.embAlvo = 1; }
+    else if (tipo === 'alav') { man.dedoAlav = e.pointerId; man.alavIni = man.alav.slice(); man.alavIni.x0 = e.clientX; man.alavIni.y0 = e.clientY; }
+    else if (tipo === 'mais' || tipo === 'menos') {
+      // sequencial: R, N, 1, 2 ... 6
+      const ordem = [-1, 0, 1, 2, 3, 4, 5, 6], i = ordem.indexOf(man.marcha), j = Math.max(0, Math.min(ordem.length - 1, i + (tipo === 'mais' ? 1 : -1)));
+      engatar(ordem[j]);
+      man.alav = posMarcha(man.marcha);
+      const el = $(tipo === 'mais' ? 'btMarchaMais' : 'btMarchaMenos'); el.classList.add('ativo'); setTimeout(() => el.classList.remove('ativo'), 140);
+    }
+  };
+  P3.moveExtra = (e) => {
+    if (e.pointerId === man.dedoEmb) man.embAlvo = Math.max(0, Math.min(1, 1 - (man.embY0 - e.clientY) / 80));
+    if (e.pointerId === man.dedoAlav && man.alavIni) moverAlavanca(e.clientX - man.alavIni.x0, e.clientY - man.alavIni.y0);
+  };
+  P3.fimExtra = (e) => {
+    if (e.pointerId === man.dedoEmb) { man.dedoEmb = null; man.embAlvo = 0; }
+    if (e.pointerId === man.dedoAlav) {
+      man.dedoAlav = null;
+      // soltou: engatada fica no fundo; em ponto morto a bola volta pro meio (3ª/4ª), como a mola do câmbio
+      man.alav = man.marcha === 0 ? [0, 0] : posMarcha(man.marcha);
+    }
+  };
+  P3.soltarExtra = () => { man.dedoEmb = null; man.embAlvo = 0; if (man.dedoAlav !== null) { man.dedoAlav = null; man.alav = posMarcha(man.marcha); } };
+  // ---- desenho dos controles (só muda o que mudou) ----
+  const uiM = {};
+  function atualizarUIManual(dt) {
+    const mostra = man.ativo && modo === 'pedais';
+    const set = (id, k, v, f) => { if (uiM[id + k] !== v) { uiM[id + k] = v; f(v); } };
+    set('embWrap', 'h', !mostra, (v) => { $('embWrap').hidden = v; });
+    set('cambioH', 'h', !(mostra && !man.seq), (v) => { $('cambioH').hidden = v; });
+    set('cambioSeq', 'h', !(mostra && man.seq), (v) => { $('cambioSeq').hidden = v; });
+    if (!mostra) { set('btPartida', 'h', true, (v) => { $('btPartida').hidden = v; }); set('dica', 'h', true, (v) => { $('dicaManual').hidden = v; }); return; }
+    set('embPe', 'e', man.emb.toFixed(2), (v) => { $('embPe').style.setProperty('--emb', v); });
+    set('embWrap', 'a', man.emb > 0.5, (v) => { $('embWrap').classList.toggle('ativo', v); });
+    if (!man.dedoAlav) { const alvo = posMarcha(man.marcha); man.alav[0] += (alvo[0] - man.alav[0]) * Math.min(1, dt * 18); man.alav[1] += (alvo[1] - man.alav[1]) * Math.min(1, dt * 18); }
+    set('cambioBola', 'p', man.alav[0].toFixed(2) + ',' + man.alav[1].toFixed(2), () => { const b = $('cambioBola'); b.style.left = (60 + man.alav[0] * PASSO_H.x) + 'px'; b.style.top = (54 + man.alav[1] * PASSO_H.y) + 'px'; });
+    set('cambioH', 'a', man.dedoAlav !== null, (v) => { $('cambioH').classList.toggle('ativo', v); });
+    set('cambioSeqM', 't', man.rotulo(), (v) => { $('cambioSeqM').textContent = v; });
+    const jog = estado === 'jogando' || estado === 'contagem';
+    set('btPartida', 'h', !(jog && man.morto), (v) => { $('btPartida').hidden = v; });
+    set('btPartida', 'g', man.partida > 0, (v) => { $('btPartida').classList.toggle('girando', v); $('btPartida').textContent = v ? 'GIRANDO...' : 'PARTIDA'; });
+    if (man.dicaT > 0) man.dicaT -= dt;
+    const txt = jog && man.dicaT > 0 ? man.dica : '';
+    set('dica', 't', txt, (v) => { $('dicaManual').textContent = v; $('dicaManual').hidden = !v; });
+  }
+  { let tAnt = 0; const laco = (ts) => { const dt = tAnt ? Math.min(0.1, (ts - tAnt) / 1000) : 0; tAnt = ts; try { atualizarUIManual(dt); } catch (er) {} requestAnimationFrame(laco); }; requestAnimationFrame(laco); }
+  $('btPartida').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); darPartida(); });
+  for (const ev of ['pointerdown', 'touchstart']) $('btPartida').addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+  // teclado (computador): Shift ou C = embreagem, 1-6 = marchas, N/0 = ponto morto, R = ré, K = partida
+  window.addEventListener('keydown', (e) => {
+    if (!man.ativo || modo !== 'pedais' || !(estado === 'jogando' || estado === 'contagem')) return;
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyC') { teclas.emb = true; e.preventDefault(); return; }
+    if (e.repeat) return;
+    const d = /^Digit([0-6])$/.exec(e.code);
+    if (d) { engatar(+d[1]); man.alav = posMarcha(man.marcha); e.preventDefault(); e.stopImmediatePropagation(); return; }
+    if (e.code === 'KeyN') { engatar(0); man.alav = [0, 0]; }
+    if (e.code === 'KeyR') { engatar(-1); man.alav = posMarcha(man.marcha); e.preventDefault(); e.stopImmediatePropagation(); }
+    if (e.code === 'KeyK') darPartida();
+  }, true);
+  window.addEventListener('keyup', (e) => { if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyC') teclas.emb = false; }, true);
+  // ---- ajustes ----
+  function aplicarCambio() {
+    $('cbAuto').setAttribute('aria-checked', String(!man.ativo));
+    $('cbManual').setAttribute('aria-checked', String(man.ativo));
+    $('cbAlavancaBox').hidden = !man.ativo;
+    $('alavH').setAttribute('aria-checked', String(!man.seq));
+    $('alavSeq').setAttribute('aria-checked', String(man.seq));
+    if (man.ativo) $('btRe').classList.remove('visivel');
+    if (P3.posicionarHud) P3.posicionarHud();
+  }
+  $('cbAuto').addEventListener('click', () => { man.ativo = false; store.set('drift_cambio', 'auto'); aplicarCambio(); });
+  $('cbManual').addEventListener('click', () => { man.ativo = true; store.set('drift_cambio', 'manual'); man.reset(); aplicarCambio(); });
+  $('alavH').addEventListener('click', () => { man.seq = false; store.set('drift_alavanca', 'h'); aplicarCambio(); });
+  $('alavSeq').addEventListener('click', () => { man.seq = true; store.set('drift_alavanca', 'seq'); aplicarCambio(); });
+  aplicarCambio();
   let kmhBatida = 0;
   function bater(causa) {
     causaBatida = causa || null;
@@ -10336,6 +10640,8 @@ void main() {
       // velocidade na sua mão: solto anda devagarinho, acelerando corre, freando para
       // aceleração de carro de verdade: marcha, giro e curva de torque (0-100 em ~7 s, 180 em ~17 s)
       // freou até parar: fica parado (e aparece o botão de ré) até acelerar
+      if (man.ativo) passoManual(h);
+      else {
       if (car.vel <= 0.5 && pedal.freio) car.parado = true;
       if (pedal.acel && !pedal.re) car.parado = false;
       const podeRe = (car.parado || car.vel < 0) && car.idx > 6;
@@ -10356,8 +10662,9 @@ void main() {
         else if (car.parado) car.vel = 0;
         else car.vel = car.vel > 100 ? Math.max(100, car.vel - (38 + 6e-5 * car.vel * car.vel) * h) : Math.min(100, car.vel + 90 * h);
       }
+      }
       if (car.vel > 0 && Math.abs(angDiff(car.h, car.a)) > 15 * DEG) car.vel = Math.max(0, car.vel - 60 * h);
-      const reVis = estado === 'jogando' && (car.parado || car.vel < 0 || pedal.re);
+      const reVis = estado === 'jogando' && !man.ativo && (car.parado || car.vel < 0 || pedal.re);
       if (reVis !== mostrandoRe) { mostrandoRe = reVis; $('btRe').classList.toggle('visivel', reVis); }
       if (direcao.tipo === 'volante') direcao.valor += (direcao.alvo - direcao.valor) * Math.min(1, 8 * h);
       else {
