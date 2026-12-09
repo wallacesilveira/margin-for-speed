@@ -1,7 +1,7 @@
-// Margin for SPeed como app: guarda o jogo no celular (abre sem internet) e pega a versão nova quando tem sinal
-const VERSAO = '77865b2d2b';
-const CACHE = 'mfsp-' + VERSAO;
-const EXTRA = 'mfsp-extra';   // fontes e a biblioteca do online: não mudam a cada versão
+// Need for SP como app: guarda o jogo no celular (abre sem internet) e pega a versão nova quando tem sinal
+const VERSAO = '7c83c25e8d';
+const CACHE = 'nfsp-' + VERSAO;
+const EXTRA = 'nfsp-extra';   // fontes e a biblioteca do online: não mudam a cada versão
 const BASE = ['./', 'manifest.webmanifest', 'apple-touch-icon.png', 'icone-192.png', 'icone-512.png', 'favicon-32.png'];
 
 self.addEventListener('install', (e) => {
@@ -10,7 +10,7 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys()
-    .then((ks) => Promise.all(ks.filter((k) => k.startsWith('mfsp-') && k !== CACHE && k !== EXTRA).map((k) => caches.delete(k))))
+    .then((ks) => Promise.all(ks.filter((k) => (k.startsWith('nfsp-') && k !== CACHE && k !== EXTRA) || k.startsWith('mfsp-')).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
