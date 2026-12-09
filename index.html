@@ -8691,8 +8691,12 @@ void main() {
         const hud = document.getElementById('hud'); if (!hud) return;
         radioBt = document.createElement('button'); radioBt.type = 'button'; radioBt.id = 'btRadio';
         radioBt.style.cssText = 'position:absolute;pointer-events:auto;z-index:6;margin:0;padding:0;border:0;border-radius:6px;background:transparent;-webkit-tap-highlight-color:transparent;';
-        radioBt.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); if (P3.radio && P3.radio.alternar) P3.radio.alternar(); radioBt.blur(); });
-        for (const ev of ['pointerdown', 'touchstart', 'mousedown']) radioBt.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+        // liga/desliga no próprio toque (pointerdown): se o dedo era pra um controle do HUD ali perto, o roteador fica com ele e o rádio nem fica sabendo
+        const alternarRadio = () => { if (P3.radio && P3.radio.alternar) P3.radio.alternar(); };
+        radioBt.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (e.button > 0) return; e.preventDefault(); radioBt._t = performance.now(); alternarRadio(); });
+        // click só do teclado (Enter/Espaço): o do dedo/mouse já foi no pointerdown
+        radioBt.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); if (e.detail === 0 && performance.now() - (radioBt._t || 0) > 400) alternarRadio(); radioBt.blur(); });
+        for (const ev of ['touchstart', 'mousedown']) radioBt.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
         hud.appendChild(radioBt);
       }
       if (!mostrar) { if (!radioBt.hidden) radioBt.hidden = true; return; }
@@ -8714,9 +8718,10 @@ void main() {
         const hud = document.getElementById('hud'); if (!hud) return;
         buzBt = document.createElement('button'); buzBt.type = 'button'; buzBt.id = 'btBuzinaVolante'; buzBt.setAttribute('aria-label', 'Buzina');
         buzBt.style.cssText = 'position:absolute;pointer-events:auto;z-index:5;margin:0;padding:0;border:0;border-radius:50%;background:transparent;-webkit-tap-highlight-color:transparent;';
-        const vai = (e) => { e.stopPropagation(); e.preventDefault(); try { buzBt.setPointerCapture(e.pointerId); } catch (er) {} cab.buzSeg = true; cab.buzT = 0.25; if (P3.buzinar) P3.buzinar(true); };
+        const vai = (e) => { e.stopPropagation(); e.preventDefault(); buzBt._id = e.pointerId; try { buzBt.setPointerCapture(e.pointerId); } catch (er) {} cab.buzSeg = true; cab.buzT = 0.25; if (P3.buzinar) P3.buzinar(true); };
         buzBt.addEventListener('pointerdown', vai);
-        for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) buzBt.addEventListener(ev, (e) => { e.stopPropagation(); cab.buzSeg = false; if (P3.buzinar) P3.buzinar(false); });
+        // só o dedo que buzinou para a buzina (um dedo que caiu aqui mas foi pra um controle do HUD não mexe nela)
+        for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) buzBt.addEventListener(ev, (e) => { if (e.pointerId !== buzBt._id) return; buzBt._id = null; cab.buzSeg = false; if (P3.buzinar) P3.buzinar(false); });
         for (const ev of ['touchstart', 'mousedown', 'click']) buzBt.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
         hud.appendChild(buzBt);
       }
@@ -9090,8 +9095,9 @@ void main() {
       // buzina (nas câmeras de fora; na de dentro é o miolo do volante)
       const bz = document.createElement('button'); bz.id = 'btBuzina'; bz.type = 'button'; bz.setAttribute('aria-label', 'Buzina');
       bz.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h3l7-4.5v13L6 14H3z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
-      bz.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); try { bz.setPointerCapture(e.pointerId); } catch (er) {} bz.classList.add('ativo'); if (P3.buzinar) P3.buzinar(true); });
-      for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) bz.addEventListener(ev, (e) => { e.stopPropagation(); bz.classList.remove('ativo'); if (P3.buzinar) P3.buzinar(false); });
+      bz.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); bz._id = e.pointerId; try { bz.setPointerCapture(e.pointerId); } catch (er) {} bz.classList.add('ativo'); if (P3.buzinar) P3.buzinar(true); });
+      // só o dedo que apertou a buzina solta ela (um dedo que caiu aqui mas foi pra um controle não mexe)
+      for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) bz.addEventListener(ev, (e) => { if (e.pointerId !== bz._id) return; bz._id = null; bz.classList.remove('ativo'); if (P3.buzinar) P3.buzinar(false); });
       for (const ev of ['touchstart', 'mousedown', 'click']) bz.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
       hud.appendChild(bz); el.bz = bz;
       // aceleração automática: um toque liga, outro desliga (o freio continua funcionando)
@@ -9203,14 +9209,45 @@ void main() {
     const avisados = { P: null, set: null };
     // ---- controles no lugar que você escolheu (editor na pausa) ----
     const HUD_CTRL = [['btEsq', 'Seta esquerda'], ['btDir', 'Seta direita'], ['volante', 'Volante'], ['btFreio', 'Freio'], ['btAcel', 'Acelerador'], ['btRe', 'Ré'], ['btBuzina', 'Buzina'], ['btAuto', 'AUTO'], ['relogioArte', 'Velocímetro'], ['embWrap', 'Embreagem'], ['cambioH', 'Câmbio'], ['cambioSeq', 'Marchas + e −']];
-    let hudPos = {};
-    try { hudPos = JSON.parse(localStorage.getItem('drift_hudpos') || '{}') || {}; } catch (e) { hudPos = {}; }
-    const offDe = (id) => hudPos[id] || [0, 0];
-    const aplicarPos = () => { for (const [id] of HUD_CTRL) { const e = document.getElementById(id); if (!e) continue; const o = offDe(id); e.style.translate = (o[0] || o[1]) ? o[0] + 'px ' + o[1] + 'px' : ''; } };
+    // lugares guardados separados pro celular em pé ('r') e deitado ('p'): o que fica bom em pé jogava o botão pra fora da tela deitado
+    const orientacao = () => window.innerWidth > window.innerHeight * 1.15 ? 'p' : 'r';
+    let hudPosT = { r: {}, p: {} }, legado = null;
+    try {
+      const o = JSON.parse(localStorage.getItem('drift_hudpos') || '{}') || {};
+      if (o && typeof o === 'object' && ((o.r && !Array.isArray(o.r)) || (o.p && !Array.isArray(o.p)))) hudPosT = { r: o.r || {}, p: o.p || {} };
+      else {   // formato antigo (um só, sem saber se foi feito em pé ou deitado): vale pros dois, mas o controle que não couber num deles volta pro lugar padrão lá
+        hudPosT = { r: Object.assign({}, o), p: Object.assign({}, o) };
+        legado = { r: new Set(Object.keys(o)), p: new Set(Object.keys(o)) };
+      }
+    } catch (e) { hudPosT = { r: {}, p: {} }; }
+    const posDe = () => hudPosT[orientacao()];
+    const aplic = {};                                   // deslocamento que está valendo de verdade (o guardado, puxado pra dentro da tela se precisar)
+    const offDe = (id) => aplic[id] || [0, 0];
+    const salvarPos = () => { try { localStorage.setItem('drift_hudpos', JSON.stringify(hudPosT)); } catch (er) {} };
+    const aplicarPos = () => {
+      const W = window.innerWidth, H = window.innerHeight, ori = orientacao(), P = hudPosT[ori];
+      for (const [id] of HUD_CTRL) {
+        const e = document.getElementById(id); if (!e) continue;
+        let o = P[id] || [0, 0];
+        const por = (v) => { const s = (v[0] || v[1]) ? v[0] + 'px ' + v[1] + 'px' : ''; if (e.style.translate !== s) e.style.translate = s; };
+        por(o);
+        if (o[0] || o[1]) {   // nunca fora da tela (girou o celular, tela menor...)
+          const r = e.getBoundingClientRect();
+          if (r.width > 4 && r.height > 4) {
+            let dx = 0, dy = 0;
+            if (r.left < 4) dx = 4 - r.left; else if (r.right > W - 4) dx = W - 4 - r.right;
+            if (r.top < 4) dy = 4 - r.top; else if (r.bottom > H - 4) dy = H - 4 - r.bottom;
+            if (legado && legado[ori].has(id)) { legado[ori].delete(id); if (Math.hypot(dx, dy) > 40) { delete P[id]; dx = dy = 0; o = [0, 0]; por(o); } }
+            if (dx || dy) { o = [Math.round(o[0] + dx), Math.round(o[1] + dy)]; por(o); }
+          }
+        }
+        aplic[id] = o;
+      }
+    };
     P3.aplicarPosHud = aplicarPos;
     function abrirEditorHud(aoFechar) {
       const ov = document.createElement('div'); ov.id = 'editorHud';
-      ov.innerHTML = '<div class="eh-topo"><p>Arraste os controles pra onde quiser</p><div><button type="button" class="eh-sec" data-a="padrao">Restaurar</button><button type="button" data-a="pronto">Pronto</button></div></div>';
+      ov.innerHTML = '<div class="eh-topo"><p>Arraste os controles pra onde quiser<br><small style="opacity:.75;font-size:11px">' + (orientacao() === 'p' ? 'Vale com o celular deitado (em pé tem o seu)' : 'Vale com o celular em pé (deitado tem o seu)') + '</small></p><div><button type="button" class="eh-sec" data-a="padrao">Restaurar</button><button type="button" data-a="pronto">Pronto</button></div></div>';
       document.body.appendChild(ov);
       const caixas = {};
       const visivel = (e) => { for (let x = e; x && x !== document.body; x = x.parentElement) { const cs = getComputedStyle(x); if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.05 || x.hidden) return false; } return true; };
@@ -9228,8 +9265,8 @@ void main() {
         const b = ev.target.closest('button');
         if (b) {
           ev.preventDefault();
-          if (b.dataset.a === 'padrao') { hudPos = {}; aplicarPos(); posicionar(); desenhar(); }
-          if (b.dataset.a === 'pronto') { try { localStorage.setItem('drift_hudpos', JSON.stringify(hudPos)); } catch (er) {} ov.remove(); if (aoFechar) aoFechar(); }
+          if (b.dataset.a === 'padrao') { hudPosT[orientacao()] = {}; aplicarPos(); posicionar(); aplicarPos(); desenhar(); }
+          if (b.dataset.a === 'pronto') { salvarPos(); ov.remove(); if (aoFechar) aoFechar(); }
           return;
         }
         let melhor = null, dMin = 1e9;
@@ -9246,12 +9283,10 @@ void main() {
       });
       ov.addEventListener('pointermove', (ev) => {
         if (!arr) return;
-        const e = document.getElementById(arr.id), W = window.innerWidth, Hh = window.innerHeight;
-        let nx = arr.o0[0] + ev.clientX - arr.x, ny = arr.o0[1] + ev.clientY - arr.y;
-        hudPos[arr.id] = [Math.round(nx), Math.round(ny)]; aplicarPos();
-        const r = e.getBoundingClientRect();   // não deixa sair da tela
-        if (r.left < 4) nx += 4 - r.left; if (r.right > W - 4) nx -= r.right - (W - 4); if (r.top < 4) ny += 4 - r.top; if (r.bottom > Hh - 4) ny -= r.bottom - (Hh - 4);
-        hudPos[arr.id] = [Math.round(nx), Math.round(ny)]; aplicarPos(); desenhar();
+        const nx = arr.o0[0] + ev.clientX - arr.x, ny = arr.o0[1] + ev.clientY - arr.y;
+        posDe()[arr.id] = [Math.round(nx), Math.round(ny)]; aplicarPos();
+        posDe()[arr.id] = offDe(arr.id).slice(0, 2);   // não deixa sair da tela: guarda o lugar já puxado pra dentro
+        desenhar();
       });
       const solta = () => { if (arr && caixas[arr.id]) caixas[arr.id].classList.remove('arrastando'); arr = null; };
       ov.addEventListener('pointerup', solta); ov.addEventListener('pointercancel', solta);
@@ -9296,7 +9331,7 @@ void main() {
           // de dentro do carro o velocímetro é o do painel: o AUTO desce pro lugar dele (senão fica em cima do quadro de instrumentos)
           Object.assign(el.au.style, { left: Math.round((x0 + x1) / 2 - 23) + 'px', bottom: Math.round(P3.visao === '1p' ? base + 4 : base + w * 122 / 140 + 8) + 'px', top: 'auto', right: 'auto', display: '' });
         }
-        if (!posAplicada) { posAplicada = true; aplicarPos(); }
+        aplicarPos();   // toda vez: girou o celular → lugares do outro jeito; um controle que acabou de aparecer → preso dentro da tela
       }
       return;
       const ctr = [];
@@ -10018,10 +10053,10 @@ void main() {
     apertar(e.pointerId, e.clientX < r.left + r.width / 2 ? -1 : 1);
     e.preventDefault();
   });
-  window.addEventListener('pointerup', (e) => largar(e.pointerId));
-  window.addEventListener('pointercancel', (e) => largar(e.pointerId));
+  window.addEventListener('pointerup', (e) => largar(e.pointerId), true);
+  window.addEventListener('pointercancel', (e) => largar(e.pointerId), true);
   app.addEventListener('contextmenu', (e) => e.preventDefault());
-  app.addEventListener('touchstart', (e) => { if (!ehControle(e.target)) e.preventDefault(); }, { passive: false });
+  app.addEventListener('touchstart', (e) => { if (!ehControle(e.target) || (e.target.closest && e.target.closest('#btRadio, #btBuzinaVolante'))) e.preventDefault(); }, { passive: false });
   const TECLAS = { Space: 0, ArrowUp: 0, ArrowLeft: -1, ArrowRight: 1 };
   window.addEventListener('keydown', (e) => { if ((e.code === 'KeyH' || e.code === 'Space') && !e.repeat && P3.buzinar) P3.buzinar(true); });
   window.addEventListener('keyup', (e) => { if ((e.code === 'KeyH' || e.code === 'Space') && P3.buzinar) P3.buzinar(false); });
@@ -10068,11 +10103,13 @@ void main() {
       return t0.giro / GIRO_MAX;
     }
     if (direcao.tipo === 'volante') return Math.max(-1, Math.min(1, (e.clientX - t0.x) / 70));
-    // a divisa é o meio entre as duas setas (onde quer que elas estejam)
-    const a = $('btEsq').getBoundingClientRect(), b = $('btDir').getBoundingClientRect();
-    const meio = a.width && b.width ? ((a.left + a.right) / 2 + (b.left + b.right) / 2) / 2 : (() => { const r = zonaD.getBoundingClientRect(); return r.left + r.width / 2; })();
-    const esqAntes = !(a.width && b.width) || (a.left + a.right) <= (b.left + b.right);
-    return (e.clientX < meio) === esqAntes ? -1 : 1;
+    // vale a seta mais perto do dedo, esteja onde estiver (lado a lado, uma em cima da outra, cada uma num canto, trocadas)
+    const dE = distBotao('btEsq', e.clientX, e.clientY), dD = distBotao('btDir', e.clientX, e.clientY);
+    if (!isFinite(dE) && !isFinite(dD)) { const r = zonaD.getBoundingClientRect(); return e.clientX < r.left + r.width / 2 ? -1 : 1; }
+    if (Math.abs(dE - dD) > 0.5) return dE < dD ? -1 : 1;
+    const cE = $('btEsq').getBoundingClientRect(), cD = $('btDir').getBoundingClientRect();
+    const mE = Math.hypot(e.clientX - (cE.left + cE.right) / 2, e.clientY - (cE.top + cE.bottom) / 2), mD = Math.hypot(e.clientX - (cD.left + cD.right) / 2, e.clientY - (cD.top + cD.bottom) / 2);
+    return mE <= mD ? -1 : 1;
   }
   // os controles que valem agora (só os visíveis)
   const visivelCtrl = (el) => { if (!el) return false; for (let x = el; x && x !== document.body; x = x.parentElement) { if (x.hidden) return false; const cs = getComputedStyle(x); if (cs.display === 'none' || cs.visibility === 'hidden') return false; } return true; };
@@ -10085,9 +10122,14 @@ void main() {
     return L;
   }
   P3.distBotao = distBotao;
+  // áreas invisíveis da cabine (rádio e miolo do volante): não aparecem, então NUNCA roubam o toque de um controle do HUD
+  const CABINE_INVISIVEL = '#btRadio, #btBuzinaVolante';
   function rotearToque(e) {
     if (!jogandoPedais()) return;
-    if (e.target.closest && e.target.closest('button, input, label, .folha, #editorHud')) return;   // botão de verdade (pausa, câmera, AUTO, rádio, buzina) tem prioridade
+    const real = e.target.closest ? e.target.closest('button, input, label, .folha, #editorHud') : null;
+    const cabine = !!(real && real.matches(CABINE_INVISIVEL));
+    const movel = !!(real && real.matches('#btBuzina, #btAuto'));   // botões que também se arrastam no editor: dividem o espaço com os controles
+    if (real && !cabine && !movel) return;   // pausa, câmera, partida, menus: sempre deles
     let melhor = null, dm = 1e9;
     for (const [id, tipo] of controlesAtivos()) {
       const el = $(id); if (!visivelCtrl(el)) continue;
@@ -10097,6 +10139,14 @@ void main() {
       // em cima de dois (um botão movido por cima do outro): vale o centro mais perto
       const nota = d + Math.hypot(e.clientX - (r.left + r.right) / 2, e.clientY - (r.top + r.bottom) / 2) * 0.01;
       if (nota < dm) { dm = nota; melhor = [id, tipo]; }
+    }
+    if (!melhor && cabine) return;   // nenhum controle por perto: aí sim é o rádio / a buzina do volante
+    if (movel) {
+      // buzina/AUTO em cima de um controle: ganha quem tiver o centro mais perto do dedo (o dedo precisa estar DENTRO do controle)
+      if (!melhor || distBotao(melhor[0], e.clientX, e.clientY) > 0) return;
+      const rb = real.getBoundingClientRect(), rc = $(melhor[0]).getBoundingClientRect();
+      const dB = Math.hypot(e.clientX - (rb.left + rb.right) / 2, e.clientY - (rb.top + rb.bottom) / 2), dC = Math.hypot(e.clientX - (rc.left + rc.right) / 2, e.clientY - (rc.top + rc.bottom) / 2);
+      if (dB <= dC) return;
     }
     let roda = false;
     if (!melhor && volanteDoCarro()) {
@@ -10119,13 +10169,14 @@ void main() {
     } else if (P3.toqueExtra) P3.toqueExtra(e, melhor[0], tipo);
   }
   document.addEventListener('pointerdown', rotearToque, { capture: true });
+  // movimento e fim do dedo: ouvidos na CAPTURA da janela, antes de qualquer elemento (um botão que engole o pointerup não deixa mais pedal/embreagem presos)
   window.addEventListener('pointermove', (e) => {
     const t0 = toquesDir.get(e.pointerId);
     if (t0) { t0.valor = valorDirecao(e, t0); atualizarDirecao(); }
     if (P3.moveExtra) P3.moveExtra(e);
-  });
+  }, true);
   const fimDir = (e) => { if (toquesDir.delete(e.pointerId)) atualizarDirecao(); };
-  for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, (e) => { fimPedal(e); fimDir(e); if (P3.fimExtra) P3.fimExtra(e); });
+  for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, (e) => { fimPedal(e); fimDir(e); if (P3.fimExtra) P3.fimExtra(e); }, true);
   window.addEventListener('keydown', (e) => {
     if (modo === 'pedais') {
       const k = MAPA[e.code];
