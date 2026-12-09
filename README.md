@@ -4,7 +4,12 @@ Jogo de celular em pixel art 3D: você acelera pela **Marginal Pinheiros**, em S
 
 **Jogar:** https://wallacesilveira.github.io/margin-for-speed/
 
-> No iPhone: abra no Safari → Compartilhar → **Adicionar à Tela de Início** pra jogar em tela cheia, como app.
+### Instalar como app no iPhone
+1. Abra o link no **Safari**
+2. Toque em **Compartilhar** (o quadrado com a seta pra cima)
+3. **Adicionar à Tela de Início** → Adicionar
+
+Vira um app com ícone próprio, abre em tela cheia e **funciona sem internet** (só o online precisa de sinal). Quando sai versão nova, o app atualiza sozinho na próxima vez que abrir com internet.
 
 ## Como jogar
 - **Setas**: vira (soltou, o carro endireita). Nas curvas é com você: sem virar, ele vai reto no muro.

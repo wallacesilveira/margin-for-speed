@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Margin for SPeed"><meta name="description" content="Corra pela Marginal Pinheiros desviando do trânsito de São Paulo."></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Margin SPeed"><meta name="application-name" content="Margin SPeed"><meta name="description" content="Corra pela Marginal Pinheiros desviando do trânsito de São Paulo."><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"></head><body>
 <title>Margin for SPeed</title>
 <meta name="theme-color" content="#0E0B1A">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -9861,6 +9861,9 @@ void main() {
         online.canal = { enviar: (p) => ch.send({ type: 'broadcast', event: 'pos', payload: p }) };
       } catch (e) { online.ok = false; }
     };
+    // sem internet (metrô, ônibus): a biblioteca não carrega. Mostra "offline" e tenta de novo quando o sinal voltar
+    sc.onerror = () => { sc.remove(); online.semRede = true; };
+    online.semRede = false;
     document.head.appendChild(sc);
   }
   function passoOnline(h, mc) {
@@ -9882,7 +9885,8 @@ void main() {
     const agora = performance.now();
     const qtd = online.ok ? Math.max(online.qtd, online.outros.size + 1) : 0;
     online.contaEl.className = online.ok ? '' : 'off';
-    online.contaEl.innerHTML = '<i></i>' + (online.ok ? qtd + ' online' : 'conectando…');
+    const txt = '<i></i>' + (online.ok ? qtd + ' online' : (online.semRede || navigator.onLine === false) ? 'offline' : 'conectando…');
+    if (online.contaEl.innerHTML !== txt) online.contaEl.innerHTML = txt;
     // manda a minha posição (4x/s), relativa à volta: todo mundo tem a mesma pista
     const ini = P3.iniDe ? P3.iniDe(mc.s) : P.sPlano || 0, p = P.pts[car.idx] || P.pts[0];
     if (online.ok && online.canal && agora - online.enviaT > 250 && estado === 'jogando') {
@@ -9921,6 +9925,7 @@ void main() {
   }
   if (ONLINE_LIGAVEL) {
     iniciarOnline();
+    window.addEventListener('online', () => { if (!online.canal) iniciarOnline(); });   // voltou o sinal: conecta
     const campo = $('nomePiloto'), linha = $('linhaNome');
     if (campo && linha) {
       linha.hidden = false; campo.value = store.get('margin_nome', '') || '';
@@ -13117,4 +13122,5 @@ void main() {
 })();
 </script>
 
+<script>if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
 </body></html>
