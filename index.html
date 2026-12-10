@@ -1359,7 +1359,7 @@ function novoCorredor(TR, P, s, faixa, vel, duelo, rng) {
 function buzinarRacha(TR, P, jog, t) {
   let melhor = null;
   if (TR.rachao) return null;
-  for (const v of TR.lista) if (v.racha && !['duelo', 'largada', 'corrida'].includes(v.racha.modo) && Math.abs(v.s - jog.s) < 1900 && (!melhor || Math.abs(v.s - jog.s) < Math.abs(melhor.s - jog.s))) melhor = v;
+  for (const v of TR.lista) if (v.racha && !v.remoto && !['duelo', 'largada', 'corrida'].includes(v.racha.modo) && Math.abs(v.s - jog.s) < 1900 && (!melhor || Math.abs(v.s - jog.s) < Math.abs(melhor.s - jog.s))) melhor = v;
   if (melhor) { melhor.racha.modo = 'duelo'; melhor.racha.t = 32 + Math.random() * 14; melhor.alerta = 1.4; melhor.respondeT = 0.45; return melhor; }
   if (!TR.lista.some((v) => v.racha && v.racha.modo === 'duelo')) TR.chamado = (t || 0) + 1.2 + Math.random() * 1.3;
   return null;
@@ -1367,13 +1367,17 @@ function buzinarRacha(TR, P, jog, t) {
 function atualizarTrafego(TR, P, sCar, t, dt, rng, densidade, jogador) {
   TR_ATUAL = TR;
   const L = TR.lista;
+  const extras = (jogador && jogador.extras) || [];   // convidados do online (posição prevista)
+  const sMinA = Math.min(sCar, ...extras.map((j) => j.s));
   // seta: liga, espera um pouco piscando, confere de novo se dá e só então troca (pisca até terminar)
   const ocupada = (v, nf, p, folgaJog) => !faixaLivre(p, nf) || L.some((o) => o !== v && (o.faixa === nf || o.setaFaixa === nf) && Math.abs(o.s - v.s) < 240)
-    || (jogador && Math.abs(faixaLat(p, nf) - jogador.lat) < 85 && jogador.s - v.s < (folgaJog || 200) && v.s - jogador.s < 320 + Math.max(0, (jogador.v || 0) - (v.vAtual || v.v)) * 1.8);
+    || (jogador && Math.abs(faixaLat(p, nf) - jogador.lat) < 85 && jogador.s - v.s < (folgaJog || 200) && v.s - jogador.s < 320 + Math.max(0, (jogador.v || 0) - (v.vAtual || v.v)) * 1.8)
+    || extras.some((j) => Math.abs(faixaLat(p, nf) - j.lat) < 85 && j.s - v.s < (folgaJog || 200) && v.s - j.s < 320 + Math.max(0, (j.v || 0) - (v.vAtual || v.v)) * 1.8);
   const darSeta = (v, nf, t) => { if (v.setaFaixa != null || nf === v.faixa) return; v.setaFaixa = nf; v.setaT = t; v.setaEspera = 0; v.seta = Math.sign(nf - v.faixa); };
   for (const v of L) {
     const p = P.pts[Math.min(P.pts.length - 1, idxEm(P, v.s))];
-    if (v.bat) { passoBatido(v, p, dt); continue; }
+    if (v.bat && (!v.remoto || v.remotoLivre)) { passoBatido(v, p, dt); continue; }
+    if (v.remoto) continue;   // carro do anfitrião: quem move é o online
     if (v.racha) { if (jogador) passoRacha(v, p, L, dt, jogador, rng); else v.vAtual = v.v; continue; }
     const pf = P.pts[Math.min(P.pts.length - 1, idxEm(P, v.s + 260))];
     if (!faixaLivre(p, v.faixa) || !faixaLivre(pf, v.faixa)) { const nf = Math.sign(v.faixa) * 0.5; if (nf !== v.faixa) { v.seta = Math.sign(nf - v.faixa); v.faixa = nf; v.setaFaixa = null; } }
@@ -1420,14 +1424,15 @@ function atualizarTrafego(TR, P, sCar, t, dt, rng, densidade, jogador) {
       if (o.s - v.s - (o.len + v.len) / 2 < 120) vel = Math.min(vel, o.vAtual || o.v);
     }
     // quem vem atrás de você freia (e buzina) em vez de bater
-    if (jogador && jogador.s > v.s && Math.abs(jogador.lat - v.lat) < 80 && jogador.s - v.s - (v.len / 2 + (jogador.hl || 34)) < 160) {
-      vel = Math.min(vel, Math.max(0, jogador.v));
-      v.buzina = true;
+    const quem = jogador && [jogador, ...extras].find((j) => j.s > v.s && Math.abs(j.lat - v.lat) < 80 && j.s - v.s - (v.len / 2 + (j.hl || 34)) < 160);
+    if (quem) {
+      vel = Math.min(vel, Math.max(0, quem.v));
+      if (quem === jogador) v.buzina = true;
       // preso atrás de você: muda de faixa se der
       v.preso = (v.preso || 0) + dt;
       if (v.preso > 0.7) {
         for (const nf of [v.faixa - 1, v.faixa + 1]) {
-          if (nf < -1.5 || nf > 1.5 || !faixaLivre(p, nf) || Math.abs(jogador.lat - faixaLat(p, nf)) < 60) continue;
+          if (nf < -1.5 || nf > 1.5 || !faixaLivre(p, nf) || Math.abs(quem.lat - faixaLat(p, nf)) < 60) continue;
           if (L.some((o) => o !== v && o.faixa === nf && Math.abs(o.s - v.s) < 240)) continue;
           darSeta(v, nf, 0.9); v.preso = 0; break;
         }
@@ -1435,13 +1440,13 @@ function atualizarTrafego(TR, P, sCar, t, dt, rng, densidade, jogador) {
     } else v.preso = 0;
     v.vAtual = vel;
   }
-  for (const v of L) v.s += v.vAtual * dt;
+  for (const v of L) if (!v.remoto || v.remotoLivre) v.s += v.vAtual * dt;
   // nunca deixa as 3 faixas fechadas juntas: o mais lento freia e fica pra trás
   for (const v of L) {
     const juntos = L.filter((o) => Math.abs(o.s - v.s) < 260);
-    if (new Set(juntos.map((o) => o.faixa)).size >= FAIXAS.length - 1) { const nr = juntos.filter((o) => !o.racha).sort((a, b) => a.s - b.s); if (nr[0]) nr[0].freio = 1.2; }
+    if (new Set(juntos.map((o) => o.faixa)).size >= FAIXAS.length - 1) { const nr = juntos.filter((o) => !o.racha && !o.remoto).sort((a, b) => a.s - b.s); if (nr[0]) nr[0].freio = 1.2; }
   }
-  TR.lista = L.filter((v) => (v.s > sCar - 1300 || (v.racha && (v.racha.modo === 'corrida' || v.racha.modo === 'largada') && v.s > sCar - 3800)) && v.s < P.s - 50 && !(v.racha && v.s > sCar + 5200));
+  TR.lista = L.filter((v) => v.remoto || ((v.s > sMinA - 1300 || (v.racha && (v.racha.modo === 'corrida' || v.racha.modo === 'largada') && v.s > sCar - 3800)) && v.s < P.s - 50 && !(v.racha && v.s > sCar + 5200)));
   if (TR.rachao && !TR.lista.includes(TR.rachao.v) && TR.rachao.fase !== 'fim') Object.assign(TR.rachao, { fase: 'fim', res: TR.rachao.v.s > sCar ? 'perdeu' : 'ganhou', ev: TR.rachao.v.s > sCar ? 'perdeu' : 'ganhou', fimT: 3.2 });
   // corredores: um (às vezes dois juntos) a cada 18 s, vindo por trás mais rápido que você
   if (jogador && t >= 5 && densidade > 0) {
@@ -1460,6 +1465,7 @@ function atualizarTrafego(TR, P, sCar, t, dt, rng, densidade, jogador) {
       }
     }
   }
+  if (TR.seguindo) return;
   // se você está devagar, o trânsito também vem por trás e te ultrapassa
   if (jogador && t >= 6 && densidade > 0 && jogador.v < 260 && rng() < dt * 0.6) {
     const s = sCar - 900 - rng() * 300;
@@ -1475,6 +1481,7 @@ function atualizarTrafego(TR, P, sCar, t, dt, rng, densidade, jogador) {
   }
   // nasce trânsito lá na frente, menos nas curvas fechadas
   if (t < 6 || densidade <= 0) return;
+  const nascer = (sCar) => {
   const alvoN = Math.min(12, Math.round((1 + t / 12) * densidade));
   const perto = TR.lista.filter((v) => v.s > sCar - 300 && v.s < sCar + 3800).length;
   if (perto >= alvoN) return;
@@ -1498,6 +1505,8 @@ function atualizarTrafego(TR, P, sCar, t, dt, rng, densidade, jogador) {
       TR.lista.push({ id: TR.prox++, tipo, s: s + k * (150 + rng() * 90), faixa: fk, lat: null, v: vb * (0.96 + rng() * 0.08), len: V.len, larg: V.larg, cor: rng(), passou: false, freio: 0, troca: 2, vAtual: 0 });
     }
   }
+  };
+  nascer(sCar); for (const j of extras) nascer(j.s);
 }
 // Posição do carro no sistema da pista (ao longo e de lado) e o tamanho dele, contando o drift
 function medidasCarro(P, c) {
@@ -10335,15 +10344,20 @@ void main() {
     if (!m || m.i === online.id) return;
     let g = online.outros.get(m.i);
     if (!g) { g = { sp: m.sp, ln: m.ln, ps: m.ps || 0 }; online.outros.set(m.i, g); }
-    Object.assign(g, { nome: String(m.n || 'Piloto').slice(0, 14), cor: /^#[0-9a-fA-F]{6}$/.test(m.c) ? m.c : '#D3202A', alvoSp: m.sp, alvoLn: m.ln, v: m.v || 0, alvoPs: m.ps || 0, vt: m.vt || 0, f: !!m.f, k: String(m.k || ''), t: performance.now() });
+    Object.assign(g, { nome: String(m.n || 'Piloto').slice(0, 14), cor: /^#[0-9a-fA-F]{6}$/.test(m.c) ? m.c : '#D3202A', alvoSp: m.sp, alvoLn: m.ln, v: m.v || 0, alvoPs: m.ps || 0, vt: m.vt || 0, f: !!m.f, k: String(m.k || ''), t: performance.now(), tv: m.tv || 0, L: m.L || null });
+    // lista de carros do anfitrião que eu sigo
+    if (online.tr && m.tr && m.i === online.tr.lider && Array.isArray(m.cob) && m.cob.includes(online.id)) {
+      online.tr.snap = { seq: (online.tr.snap ? online.tr.snap.seq : 0) + 1, de: m.i, lista: m.tr, t: performance.now() };
+      online.tr.ultSnap = performance.now();
+    }
     g.cor3 = P3.cor(g.cor).map((x) => x / 255);
   }
   function iniciarOnline() {
     if (!ONLINE_LIGAVEL || online.canal) return;
     if (window.__onlineTeste) {   // teste local: duas abas conversando pelo próprio navegador
       const bc = new BroadcastChannel('margin_teste');
-      bc.onmessage = (e) => receberOnline(e.data);
-      online.canal = { enviar: (p) => bc.postMessage(p) }; online.ok = true; online.qtd = 1;
+      bc.onmessage = (e) => (e.data && e.data.__ev ? receberEv(e.data) : receberOnline(e.data));
+      online.canal = { enviar: (p) => bc.postMessage(p), ev: (p) => bc.postMessage(Object.assign({ __ev: 1 }, p)) }; online.ok = true; online.qtd = 1;
       return;
     }
     const sc = document.createElement('script');
@@ -10353,16 +10367,146 @@ void main() {
         const sb = window.supabase.createClient(ONLINE_URL, ONLINE_CHAVE, { realtime: { params: { eventsPerSecond: 12 } } });
         const ch = sb.channel('marginal', { config: { broadcast: { self: false, ack: false }, presence: { key: online.id } } });
         ch.on('broadcast', { event: 'pos' }, (msg) => receberOnline(msg.payload));
+        ch.on('broadcast', { event: 'ev' }, (msg) => receberEv(msg.payload));
         ch.on('presence', { event: 'sync' }, () => { online.qtd = Math.max(1, Object.keys(ch.presenceState()).length); });
         ch.on('presence', { event: 'leave' }, (ev) => { online.outros.delete(ev.key); });
         ch.subscribe((st) => { if (st === 'SUBSCRIBED') { online.ok = true; ch.track({ n: nomePiloto() }); } else if (st === 'CLOSED' || st === 'CHANNEL_ERROR') online.ok = false; });
-        online.canal = { enviar: (p) => ch.send({ type: 'broadcast', event: 'pos', payload: p }) };
+        online.canal = { enviar: (p) => ch.send({ type: 'broadcast', event: 'pos', payload: p }), ev: (p) => ch.send({ type: 'broadcast', event: 'ev', payload: p }) };
       } catch (e) { online.ok = false; }
     };
     // sem internet (metrô, ônibus): a biblioteca não carrega. Mostra "offline" e tenta de novo quando o sinal voltar
     sc.onerror = () => { sc.remove(); online.semRede = true; };
     online.semRede = false;
     document.head.appendChild(sc);
+  }
+  // ---- TRÂNSITO COMPARTILHADO NO ONLINE ("anfitrião") ----
+  // Quem está perto (até ~5000 = 700 m) joga no mesmo trânsito: o de código menor é o anfitrião, roda o trânsito dos dois
+  // (os carros também freiam/desviam do convidado) e manda os carros 4x/s. O convidado só mostra e prevê o movimento.
+  // Bateu num carro do anfitrião: avisa e o carro roda pros dois. Separou: cada um volta a ter o seu, sem sumir carro.
+  const TIPOS_TR = ['carro', 'onibus', 'caminhao', 'moto', 'corrida'];
+  const TR_ON = { lider: null, esperando: false, snap: null, snapVisto: -1, ultSnap: 0, remotos: new Map(), extras: [] };
+  online.tr = TR_ON;
+  const spDe = (s) => s - (P3.iniDe ? P3.iniDe(s) : P.sPlano || 0);
+  function sLocal(sp, ref) {   // a volta mais perto de ref onde esse ponto existe
+    let s = null, dMin = Infinity;
+    for (const v0 of (P.voltas && P.voltas.length ? P.voltas : [P.sPlano || 0])) { const c = v0 + sp; if (c < P.s - 60 && c > P.pts[0].s && Math.abs(c - ref) < dMin) { dMin = Math.abs(c - ref); s = c; } }
+    return s;
+  }
+  const wEm = (s) => (P.pts[Math.min(P.pts.length - 1, idxEm(P, s))] || P.pts[0]).w;
+  // --- anfitrião: monta a lista dos carros perto dos convidados ---
+  function montarSnap(convidados) {
+    const L = [];
+    for (const v of trafego.lista) {
+      if (v.lat === null || v.remoto) continue;
+      if (!convidados.some((c) => v.s > c.s - 1500 && v.s < c.s + 5200)) continue;
+      const B = v.bat, fl = (v.freio > 0 ? 1 : 0) | (v.seta > 0 ? 2 : v.seta < 0 ? 4 : 0);
+      const it = [v.id, Math.max(0, TIPOS_TR.indexOf(v.tipo)), Math.round(spDe(v.s)), Math.round(v.lat / wEm(v.s) * 1000), Math.round(v.vAtual || 0), Math.round(v.faixa * 2), Math.round((v.cor || 0) * 1000), fl];
+      if (B) it.push([Math.round(B.alt * 10), Math.round(B.yaw * 100), Math.round(B.rolo * 100), Math.round(B.pitch * 100), B.moto ? 1 : 0]);
+      L.push(it);
+      if (L.length >= 40) break;
+    }
+    return L;
+  }
+  // --- convidado: chegou a lista do anfitrião ---
+  function aplicarSnap(mc) {
+    const sn = TR_ON.snap;
+    if (!sn || sn.seq === TR_ON.snapVisto) return;
+    TR_ON.snapVisto = sn.seq;
+    if (TR_ON.esperando) {   // primeira lista: os meus carros (já entregues) saem, entram os dele
+      trafego.lista = trafego.lista.filter((v) => v.racha || v.remoto);
+      trafego.seguindo = true; TR_ON.esperando = false;
+    }
+    const vistos = new Set();
+    for (const it of sn.lista) {
+      const [id, ti, sp, ln, va, f2, cor, fl, B] = it, key = sn.de + ':' + id;
+      vistos.add(key);
+      const s = sLocal(sp, mc.s); if (s === null) continue;
+      let v = TR_ON.remotos.get(key);
+      if (!v) {
+        const tipo = TIPOS_TR[ti] || 'carro', V = VEICULOS[tipo];
+        v = { id: 500000 + (id % 400000), tipo, s, faixa: f2 / 2, lat: ln / 1000 * wEm(s), v: va, vAtual: va, len: V.len, larg: V.larg, cor: cor / 1000, passou: s < mc.s, freio: 0, troca: 99, trocaT: 99, remoto: true, rk: key };
+        TR_ON.remotos.set(key, v); trafego.lista.push(v);
+      }
+      v.alvoS = s; v.alvoLat = ln / 1000 * wEm(s); v.alvoV = va; v.alvoT = sn.t; v.sumiu = 0;
+      if (v.remotoLivre) continue;   // está rodando aqui (bateu em mim): segura o que o anfitrião diz por uns segundos
+      v.faixa = f2 / 2; v.freio = fl & 1 ? 0.3 : 0; v.seta = fl & 2 ? 1 : fl & 4 ? -1 : 0; v.v = va;
+      if (B) { v.bat = v.bat || { t: 0, alt: 0, valt: 0, yaw: 0, vyaw: 0, rolo: 0, vrolo: 0, pitch: 0, vpitch: 0, vl: 0, moto: !!B[4] }; v.batAlvo = B; }
+      else { v.bat = null; v.batAlvo = null; }
+    }
+    for (const [key, v] of TR_ON.remotos) if (!vistos.has(key) && (v.sumiu = (v.sumiu || 0) + 1) > 2 && !v.remotoLivre) { TR_ON.remotos.delete(key); v.lat = null; }
+    trafego.lista = trafego.lista.filter((v) => v.lat !== null || !v.remoto);
+  }
+  // --- convidado: todo quadro anda na velocidade dele e corrige o erro aos poucos ---
+  function moverRemotos(h, mc) {
+    const agora = performance.now();
+    for (const v of TR_ON.remotos.values()) {
+      if (v.remotoLivre) { if (relogio > v.livreAte) v.remotoLivre = false; continue; }
+      const dt = Math.min(1.5, (agora - (v.alvoT || agora)) / 1000), prev = v.alvoS + v.alvoV * dt;
+      v.vAtual = v.alvoV; v.s += v.vAtual * h; v.s += (prev - v.s) * Math.min(1, 4 * h);
+      if (Math.abs(prev - v.s) > 600) v.s = prev;
+      v.lat += (v.alvoLat - v.lat) * Math.min(1, 5 * h);
+      if (v.batAlvo) { const B = v.bat, A = v.batAlvo; B.alt += (A[0] / 10 - B.alt) * Math.min(1, 10 * h); B.yaw += (A[1] / 100 - B.yaw) * Math.min(1, 8 * h); B.rolo += (A[2] / 100 - B.rolo) * Math.min(1, 8 * h); B.pitch += (A[3] / 100 - B.pitch) * Math.min(1, 8 * h); }
+      // atraso da rede nunca te acerta por trás: quem vem colado atrás de você na sua faixa espera
+      if (v.s < mc.s && Math.abs(v.lat - mc.lat) < 50) { const lim = mc.s - (v.len / 2 + (car.hl0 || 34) + 30); if (v.s > lim) { v.s = lim; v.vAtual = Math.min(v.vAtual, car.v || 0); } }
+      // buzina de quem ficou preso atrás de você (aqui mesmo, pra você ouvir)
+      if (!v.buzinou && v.s < mc.s && mc.s - v.s < 200 && Math.abs(v.lat - mc.lat) < 70 && v.alvoV > (car.v || 0) + 40) v.buzina = true;
+    }
+  }
+  // bati num carro do anfitrião: ele roda aqui na hora e o anfitrião fica sabendo (roda lá também, pra todo mundo)
+  function avisarBatidas() {
+    for (const v of TR_ON.remotos.values()) {
+      if (!v.bat || v.batAlvo || v.batEnv) continue;
+      v.batEnv = true; v.remotoLivre = true; v.livreAte = relogio + 3.2;
+      const B = v.bat;
+      enviarEv({ t: 'bate', para: TR_ON.lider, k: Number(String(v.rk).split(':')[1]), va: Math.round(v.vAtual || 0), ln: Math.round(v.lat / wEm(v.s) * 1000), B: { alt: B.alt, valt: B.valt, yaw: B.yaw, vyaw: B.vyaw, rolo: B.rolo, vrolo: B.vrolo, pitch: B.pitch, vpitch: B.vpitch, vl: B.vl, moto: !!B.moto } });
+    }
+  }
+  function soltarRemotos() {   // virou dono do próprio trânsito: os carros que estavam aqui continuam (sem sumir)
+    for (const v of TR_ON.remotos.values()) { v.remoto = false; v.remotoLivre = false; v.batAlvo = null; delete v.rk; if (v.bat && !v.bat.t) v.bat = null; }
+    TR_ON.remotos.clear(); trafego.seguindo = false; TR_ON.esperando = false; TR_ON.snap = null;
+  }
+  // --- eventos (entrega de carros, batida) ---
+  function enviarEv(p) { if (!online.ok || !online.canal || !online.canal.ev) return; p.i = online.id; try { online.canal.ev(p); } catch (e) {} }
+  function receberEv(m) {
+    if (!m || m.i === online.id || m.para !== online.id || estado !== 'jogando') return;
+    const mc = medidasCarro(P, car);
+    if (m.t === 'entrega' && Array.isArray(m.carros)) {
+      const g = online.outros.get(m.i), ref = g && g.sLoc ? g.sLoc : mc.s;
+      for (const [ti, sp, ln, va, f2, cor] of m.carros.slice(0, 30)) {
+        const s = sLocal(sp, ref); if (s === null) continue;
+        const tipo = TIPOS_TR[ti] || 'carro', V = VEICULOS[tipo], faixa = f2 / 2;
+        if (trafego.lista.some((o) => o.faixa === faixa && Math.abs(o.s - s) < 170)) continue;
+        trafego.lista.push({ id: trafego.prox++, tipo, s, faixa, lat: ln / 1000 * wEm(s), v: va, vAtual: va, len: V.len, larg: V.larg, cor: cor / 1000, passou: s < mc.s, freio: 0, troca: 2, trocaT: 5 + Math.random() * 12 });
+      }
+    } else if (m.t === 'bate' && m.B) {
+      const v = trafego.lista.find((o) => o.id === m.k && !o.remoto);
+      if (v && !v.bat) {
+        v.bat = Object.assign({ t: 0, alt: 0, valt: 0, yaw: 0, vyaw: 0, rolo: 0, vrolo: 0, pitch: 0, vpitch: 0, vl: 0, moto: v.tipo === 'moto' }, m.B, { t: 0.001 });
+        v.vAtual = v.v = Math.max(0, m.va || 0); v.lat = (m.ln || 0) / 1000 * wEm(v.s); v.imune = relogio + 2.6;
+        if (v.racha) v.racha.modo = 'sai';
+      }
+    }
+  }
+  // --- a cada envio (4x/s): decide quem é o anfitrião ---
+  function decidirLider(mc) {
+    let novo = null; const agora = performance.now();
+    for (const [id, g] of online.outros) {
+      if (!g.tv || g.L || agora - g.t > 2000 || !(id < online.id) || !Number.isFinite(g.sLoc)) continue;
+      const lim = TR_ON.lider === id ? 6500 : 5000;
+      if (Math.abs(g.sLoc - mc.s) < lim && (novo === null || id < novo)) novo = id;
+    }
+    if (TR_ON.lider && agora - TR_ON.ultSnap > 2500 && !TR_ON.esperando) novo = null;   // anfitrião sumiu (pausou, saiu): segue sozinho
+    if (TR_ON.lider && TR_ON.esperando && agora - TR_ON.desde > 4000) novo = null;      // nunca chegou a lista: desiste
+    if (novo === TR_ON.lider) return;
+    if (TR_ON.lider) soltarRemotos();
+    TR_ON.lider = novo;
+    if (novo) {
+      // entrega os meus carros pro anfitrião (ele junta no trânsito dele) e espera a primeira lista
+      TR_ON.esperando = true; TR_ON.desde = agora; TR_ON.ultSnap = agora;
+      const carros = trafego.lista.filter((v) => !v.racha && !v.bat && !v.remoto && v.lat !== null && v.s > mc.s - 1300 && v.s < mc.s + 4200)
+        .map((v) => [Math.max(0, TIPOS_TR.indexOf(v.tipo)), Math.round(spDe(v.s)), Math.round(v.lat / wEm(v.s) * 1000), Math.round(v.vAtual || v.v || 0), Math.round(v.faixa * 2), Math.round((v.cor || 0) * 1000)]);
+      enviarEv({ t: 'entrega', para: novo, carros });
+    }
   }
   function passoOnline(h, mc) {
     if (!ONLINE_LIGAVEL) return;
@@ -10387,11 +10531,20 @@ void main() {
     if (online.contaEl.innerHTML !== txt) online.contaEl.innerHTML = txt;
     // manda a minha posição (4x/s), relativa à volta: todo mundo tem a mesma pista
     const ini = P3.iniDe ? P3.iniDe(mc.s) : P.sPlano || 0, p = P.pts[car.idx] || P.pts[0];
+    // convidados (quem me segue): posição prevista, pra o meu trânsito frear/desviar deles também
+    TR_ON.extras = [];
+    for (const [id, g] of online.outros) if (g.L === online.id && agora - g.t < 2000 && Number.isFinite(g.sLoc)) TR_ON.extras.push({ id, s: g.sLoc, lat: g.latLoc || 0, v: g.v || 0, hl: 34 });
     if (online.ok && online.canal && agora - online.enviaT > 250 && estado === 'jogando') {
       online.enviaT = agora;
+      decidirLider(mc);
       const cc = garagem.carros[garagem.atual] || {};
-      try { online.canal.enviar({ i: online.id, n: nomePiloto(), c: cc.cor || '#E8E8E8', sp: Math.round(mc.s - ini), ln: Math.round(mc.lat / p.w * 1000) / 1000, v: Math.round(car.v || 0), ps: Math.round((car.psi || 0) * 1000) / 1000, vt: (P.voltas || []).length, f: pedal.freio ? 1 : 0, k: garagem.atual }); } catch (e) {}
+      const msg = { i: online.id, n: nomePiloto(), c: cc.cor || '#E8E8E8', sp: Math.round(mc.s - ini), ln: Math.round(mc.lat / p.w * 1000) / 1000, v: Math.round(car.v || 0), ps: Math.round((car.psi || 0) * 1000) / 1000, vt: (P.voltas || []).length, f: pedal.freio ? 1 : 0, k: garagem.atual, tv: 1, L: TR_ON.lider || 0 };
+      if (!TR_ON.lider && TR_ON.extras.length) { msg.tr = montarSnap(TR_ON.extras); msg.cob = TR_ON.extras.map((x) => x.id); }
+      try { online.canal.enviar(msg); } catch (e) {}
     }
+    // convidado: aplica a lista do anfitrião e move os carros dele
+    if (TR_ON.lider && estado === 'jogando') { avisarBatidas(); aplicarSnap(mc); moverRemotos(h, mc); }
+    else if (TR_ON.remotos.size) soltarRemotos();
     // os outros: prevê o movimento e corrige devagar (sem pulo)
     const F = [];
     for (const [id, g] of online.outros) {
@@ -10405,6 +10558,7 @@ void main() {
       for (const v0 of (P.voltas && P.voltas.length ? P.voltas : [P.sPlano || 0])) { const c = v0 + g.sp; if (c < P.s - 60 && Math.abs(c - mc.s) < dMin) { dMin = Math.abs(c - mc.s); s = c; } }
       if (s === null) continue;
       const q = P.pts[Math.min(P.pts.length - 1, idxEm(P, s))];
+      g.sLoc = s; g.latLoc = g.ln * q.w;
       F.push({ id, s, lat: g.ln * q.w, ps: g.ps, cor3: g.cor3, nome: g.nome, cor: g.cor, freio: g.f, carro: g.k, v: g.v });
     }
     P3.fantasmas = F;
@@ -11193,7 +11347,7 @@ void main() {
     const sAntes = pAqui.s;
     if (direcao.alvo !== 0 || segurando()) ultimoToque = relogio;
     const mc0 = medidasCarro(P, car);
-    atualizarTrafego(trafego, P, sAntes, t, h, Math.random, (tutorialFeito || t > 12) ? cfg.transito / 5 : 0, { s: mc0.s, lat: mc0.lat, v: car.v || 0, hl: car.hl0 || 34, vlat: car.vLat || 0 });
+    atualizarTrafego(trafego, P, sAntes, t, h, Math.random, (tutorialFeito || t > 12) ? cfg.transito / 5 : 0, { s: mc0.s, lat: mc0.lat, v: car.v || 0, hl: car.hl0 || 34, vlat: car.vLat || 0, extras: (typeof online !== 'undefined' && online.tr) ? online.tr.extras : [] });
     for (const vei of trafego.lista) if (vei.buzina && !vei.buzinou) { vei.buzinou = true; popup('BIIIII!', 'azul'); som.buzina(vei.tipo); }
     for (const vei of trafego.lista) if (vei.respondeT > 0 && (vei.respondeT -= h) <= 0) som.buzina('moto');   // o corredor buzina de volta: topou
     placarRacha(h, mc0);
