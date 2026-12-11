@@ -739,7 +739,7 @@ const PASSO = 8;
 let RAIO_CARRO = 17;
 const MAX_DRIFT = 55 * DEG;
 const ADERENCIA = 2200; // px/s²: passou disso numa curva, o carro escorrega pra fora
-const PADRAO = { raio: 160, anguloDrift: 35, endireitar: 9, velInicial: 420, aceleracao: 6, velMax: 900, largura: 420, larguraMin: 340, alinhar: 0, transito: 5, latMax: 300, curva: 5, ajudaCurva: 1 };
+const PADRAO = { raio: 160, anguloDrift: 35, endireitar: 9, velInicial: 420, aceleracao: 6, velMax: 900, largura: 525, larguraMin: 425, alinhar: 0, transito: 5, latMax: 300, curva: 5, ajudaCurva: 1 };
 
 function angDiff(a, b) {
   let d = a - b;
@@ -1226,10 +1226,10 @@ function passoBatido(v, p, dt) {
   v.freio = 1; if (!B.moto) v.alerta = 3;
 }
 function novoTrafego() { return { lista: [], prox: 1, ultimoRaspao: -9, ladoRaspao: 0 }; }
-// 4 faixas: -1.5 e 1.5 são as de fora, -0.5 e 0.5 as do meio
-const FAIXAS = [-1.5, -0.5, 0.5, 1.5];
-function faixaLat(p, f) { return f * p.w / 2; }
-function faixaLivre(p, f) { return !((f < -1 && p.fe > 25) || (f > 1 && p.fd > 25)); }
+// 5 faixas: -2 e 2 são as de fora, 0 é a do meio (cada faixa = 2/5 da meia largura)
+const FAIXAS = [-2, -1, 0, 1, 2], FAIXA_MAX = 2;
+function faixaLat(p, f) { return f * p.w * 0.4; }
+function faixaLivre(p, f) { return !((f < -1.5 && p.fe > 25) || (f > 1.5 && p.fd > 25)); }
 function sortearVeiculo(rng, aut) {
   if (aut) return 'corrida';
   const r = rng();
@@ -1239,7 +1239,7 @@ function sortearVeiculo(rng, aut) {
 // modo 'passa': vem rápido, costura e vai embora. 'duelo': corre colado do lado do jogador. 'sai': acelera e some (ou fica pra trás)
 function faixaPerto(p, lat) { let m = FAIXAS[0]; for (const f of FAIXAS) if (Math.abs(faixaLat(p, f) - lat) < Math.abs(faixaLat(p, m) - lat)) m = f; return m; }
 function faixaLimpa(L, v, p, nf, jog, olhar) {
-  if (nf < -1.5 || nf > 1.5 || !faixaLivre(p, nf)) return false;
+  if (nf < -FAIXA_MAX || nf > FAIXA_MAX || !faixaLivre(p, nf)) return false;
   const lat = faixaLat(p, nf);
   for (const o of L) {
     if (o === v || o.lat === null || Math.abs(o.lat - lat) > 56) continue;
@@ -1380,7 +1380,7 @@ function atualizarTrafego(TR, P, sCar, t, dt, rng, densidade, jogador) {
     if (v.remoto) continue;   // carro do anfitrião: quem move é o online
     if (v.racha) { if (jogador) passoRacha(v, p, L, dt, jogador, rng); else v.vAtual = v.v; continue; }
     const pf = P.pts[Math.min(P.pts.length - 1, idxEm(P, v.s + 260))];
-    if (!faixaLivre(p, v.faixa) || !faixaLivre(pf, v.faixa)) { const nf = Math.sign(v.faixa) * 0.5; if (nf !== v.faixa) { v.seta = Math.sign(nf - v.faixa); v.faixa = nf; v.setaFaixa = null; } }
+    if (!faixaLivre(p, v.faixa) || !faixaLivre(pf, v.faixa)) { const nf = Math.sign(v.faixa) * (FAIXA_MAX - 1); if (nf !== v.faixa) { v.seta = Math.sign(nf - v.faixa); v.faixa = nf; v.setaFaixa = null; } }
     if (v.setaFaixa != null) {
       v.setaT -= dt;
       if (v.setaT <= 0) {
@@ -1396,7 +1396,7 @@ function atualizarTrafego(TR, P, sCar, t, dt, rng, densidade, jogador) {
       if (v.trocaT <= 0) {
         v.trocaT = (v.tipo === 'onibus' || v.tipo === 'caminhao' ? 14 : 9) + rng() * 12;
         const nf = v.faixa + (rng() < 0.5 ? -1 : 1);
-        if (nf >= -1.5 && nf <= 1.5 && v.setaFaixa == null && !ocupada(v, nf, p, 260)) {
+        if (nf >= -FAIXA_MAX && nf <= FAIXA_MAX && v.setaFaixa == null && !ocupada(v, nf, p, 260)) {
           const fx = new Set(L.filter((o) => o !== v && Math.abs(o.s - v.s) < 300).map((o) => o.faixa)); fx.add(nf);
           if (fx.size < FAIXAS.length - 1) darSeta(v, nf, v.tipo === 'carro' || v.tipo === 'corrida' ? 1.7 : 2.1);
         }
@@ -1410,7 +1410,7 @@ function atualizarTrafego(TR, P, sCar, t, dt, rng, densidade, jogador) {
         const fx = new Set(L.filter((o) => o !== v && Math.abs(o.s - v.s) < 300).map((o) => o.faixa));
         fx.add(nf);
         const naCara = jogador && v.s - jogador.s > -300 && v.s - jogador.s < 420 + Math.max(0, (jogador.v || 0) - v.v) * 1.5 && Math.abs(faixaLat(p, nf) - jogador.lat) < 85;
-        if (nf >= -1.5 && nf <= 1.5 && faixaLivre(p, nf) && fx.size < FAIXAS.length - 1 && !naCara && !ocupada(v, nf, p, 200)) darSeta(v, nf, 0.8);
+        if (nf >= -FAIXA_MAX && nf <= FAIXA_MAX && faixaLivre(p, nf) && fx.size < FAIXAS.length - 1 && !naCara && !ocupada(v, nf, p, 200)) darSeta(v, nf, 0.8);
       }
     }
     const alvo = faixaLat(p, v.faixa);
@@ -1432,7 +1432,7 @@ function atualizarTrafego(TR, P, sCar, t, dt, rng, densidade, jogador) {
       v.preso = (v.preso || 0) + dt;
       if (v.preso > 0.7) {
         for (const nf of [v.faixa - 1, v.faixa + 1]) {
-          if (nf < -1.5 || nf > 1.5 || !faixaLivre(p, nf) || Math.abs(quem.lat - faixaLat(p, nf)) < 60) continue;
+          if (nf < -FAIXA_MAX || nf > FAIXA_MAX || !faixaLivre(p, nf) || Math.abs(quem.lat - faixaLat(p, nf)) < 60) continue;
           if (L.some((o) => o !== v && o.faixa === nf && Math.abs(o.s - v.s) < 240)) continue;
           darSeta(v, nf, 0.9); v.preso = 0; break;
         }
@@ -4593,7 +4593,7 @@ function colideTrafego(TR, mc, agora) {
     // carros pintados com as ilustrações do Wallace (traseiras do Astra/Uno/Voyage recoloridas pra mesma cor do resto)
     const FOTOS_CFG = { sapao: { tras: 'sapao_trasp', top: 'sapao_top', lado: 'sapao_lado', eixosLado: [0.18, 0.83], altura: 46 },
       astra: { tras: 'astra_tras', top: 'astra_top', lado: 'astra_lado', eixosLado: [0.125, 0.87], altura: 46 },
-      escada: { tras: 'escada_tras', top: 'escada_top', lado: 'escada_lado', eixosLado: [0.15, 0.85], altura: 49, ladoV0: 0.215 },
+      escada: { tras: 'escada_tras', top: 'escada_top', lado: 'escada_lado', eixosLado: [0.15, 0.85], altura: 49, ladoV0: 0.215, trasV0: 0.214 },
       voyage: { tras: 'proc:voyage', top: 'voyage_top', lado: 'voyage_lado', eixosLado: [0.12, 0.81], altura: 45 },
       // v89: Clio com a lataria das ilustrações (a traseira é desenhada no código; não tem ilustração de trás)
       bolinha: { tras: 'proc:clio', top: 'bolinha_top', lado: 'bolinha_lado', eixosLado: [0.135, 0.885], altura: 45 } };
@@ -4643,6 +4643,8 @@ function colideTrafego(TR, mc, agora) {
         const kc = Math.max(0.8, Math.min(1.8, 189 / med));
         const suave = (l) => l > 222 ? 222 + (l - 222) * 0.3 : l < 60 ? 60 - (60 - l) * 0.5 : l;   // reflexo forte não estoura em branco
         for (let i = 0; i < d.length; i += 4) if (d[i + 3] === 255) { const l = Math.max(30, Math.min(255, Math.round(suave(189 + (lumI(i) - med) * kc)))); d[i] = d[i + 1] = d[i + 2] = l; }
+        // v91: na vista de cima a lanterna vermelha pintava um risco na tampa do porta-malas: vira lataria
+        if (tipo === 'top' && !/^sapao/.test(chave)) for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128 && d[i + 3] < 255 && d[i] > 110 && d[i] > d[i + 1] * 1.7 && d[i] > d[i + 2] * 1.5) { d[i] = d[i + 1] = d[i + 2] = 189; d[i + 3] = 255; }
         g.putImageData(im, 0, 0);
       }
       if (!mkd && mimg !== 'classes') {   // sem máscara: nada é "lataria pra pintar" — fica com as cores do desenho
@@ -4654,6 +4656,7 @@ function colideTrafego(TR, mc, agora) {
       const linha = (y) => { let x0 = -1, x1 = -1; for (let x = 0; x < w; x++) if (al(x, y)) { if (x0 < 0) x0 = x; x1 = x; } return [x0, x1]; };
       const coluna = (x) => { let y0 = -1, y1 = -1; for (let y = 0; y < h; y++) if (al(x, y)) { if (y0 < 0) y0 = y; y1 = y; } return [y0, y1]; };
       const r = { u0: 0, u1: 1, v0: 0, v1: 1 };
+      if (img.__ombro) r.ombro = img.__ombro / img.height;   // desenho do código: linha da cintura
       if (tipo === 'tras' || tipo === 'lado') {
         // topo = primeira linha larga (pula a antena); base = última linha com carro (pneus no chão)
         let yT = 0; for (; yT < h; yT++) { const [x0, x1] = linha(yT); if (x0 >= 0 && x1 - x0 > w * (tipo === 'tras' ? 0.5 : 0.3)) break; }
@@ -4668,6 +4671,21 @@ function colideTrafego(TR, mc, agora) {
       }
       r.alfa = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) r.alfa[i] = a[i * 4 + 3];
       r.w = w; r.h = h;
+      if (tipo === 'tras') {   // v91: ombro (linha da cintura) e coluna C lisa nas pontas de cima
+        const q = g.getImageData(0, 0, w, h), dd = q.data, A = (x, y) => dd[(y * w + x) * 4 + 3] > 128, r0 = Math.round(r.v0 * h), r1 = Math.round(r.v1 * h) - 1, ic = Math.round((r.u0 + r.u1) / 2 * w);
+        const meia = (y) => { if (!A(ic, y)) return 0; let a = ic, b2 = ic; while (a > 0 && A(a - 1, y)) a--; while (b2 < w - 1 && A(b2 + 1, y)) b2++; return [a, b2]; };
+        let rS = r.ombro ? Math.round(r.ombro * h) : -1;
+        if (rS < 0) {
+          const larg = []; for (let y = 0; y < h; y++) { const m = meia(y); larg.push(m ? m[1] - m[0] : 0); }
+          const a0 = Math.round(r0 + (r1 - r0) * 0.2), a1 = Math.round(r0 + (r1 - r0) * 0.8), dl = (y) => (larg[Math.min(h - 1, y + 3)] || 0) - (larg[Math.max(0, y - 3)] || 0);
+          let rm = a0; for (let y = a0; y <= a1; y++) if (dl(y) > dl(rm)) rm = y;
+          rS = rm; while (rS > a0 && dl(rS - 1) > dl(rm) * 0.3) rS--;
+        }
+        r.ombro = rS / h;
+        for (let y = r0; y < rS - 2; y++) { const m = meia(y); if (!m) continue; const fx = Math.round((m[1] - m[0]) * 0.07);
+          for (const [xa, xb] of [[m[0], m[0] + fx], [m[1] - fx, m[1]]]) for (let x = xa; x <= xb; x++) { const i = (y * w + x) * 4; if (dd[i + 3] === 255) continue; const l = dd[i] * 0.3 + dd[i + 1] * 0.59 + dd[i + 2] * 0.11; if (l < 60) continue; dd[i] = dd[i + 1] = dd[i + 2] = 189; dd[i + 3] = 255; } }
+        g.putImageData(q, 0, 0);
+      }
       if (tipo === 'tras') {   // v90: altura das lanternas (vermelho nas pontas): a lateral continua a lanterna na quina
         const q = g.getImageData(0, 0, w, h).data; let a0 = 1e9, a1 = -1, sr = 0, sgr = 0, sb = 0, n = 0;
         const xa0 = Math.round(r.u0 * w), xa1 = Math.round(r.u1 * w), fx = Math.max(3, Math.round((xa1 - xa0) * 0.13));
@@ -4823,8 +4841,10 @@ function colideTrafego(TR, mc, agora) {
     function traseiraClio() {
       // linhas a partir das alturas do perfil do Clio (teto = linha 14, chão = 250)
       const w = 260, h = 250, cx = w / 2, yt = 43.5, R = (y) => 14 + (1 - y / yt) * 236;
+      let cvOmbro = 0;
       const { cv } = desenhoComMascara(w, h, ({ forma, RR, POL, ELI }) => {
         const LAT = '#BFC3CA', ESC = '#2A2C31', yO = R(28.2), yV = R(27.6);
+        cvOmbro = yV;
         for (const sg of [-1, 1]) forma(RR(cx + sg * 92 - 24, 212, 48, 38, 6), '#202125', false);
         // tampa e para-choque (ombro redondo na base do vidro)
         forma((c) => { c.moveTo(16, yO); c.quadraticCurveTo(6, yO + 4, 6, yO + 24); c.lineTo(8, 222); c.quadraticCurveTo(10, 238, 30, 238); c.lineTo(w - 30, 238); c.quadraticCurveTo(w - 10, 238, w - 8, 222); c.lineTo(w - 6, yO + 24); c.quadraticCurveTo(w - 6, yO + 4, w - 16, yO); c.closePath(); }, LAT, true);
@@ -4850,6 +4870,7 @@ function colideTrafego(TR, mc, agora) {
         forma(RR(16, 220, w - 32, 16, 5), ESC, false);
         forma(ELI(62, 236, 6, 4), '#55585E', false);
       });
+      cv.__ombro = cvOmbro;
       return cv;
     }
     P3.fotosCarro = (id, aoCarregar) => {
@@ -4860,13 +4881,13 @@ function colideTrafego(TR, mc, agora) {
         reg = fotosCache[id] = { pronto: false, avisar: [] };
         let falta = 3;
         for (const k of ['tras', 'top', 'lado']) {
-          if (c[k] === 'proc:clio' || c[k] === 'proc:voyage') { try { reg[k] = c[k] === 'proc:clio' ? medirFoto(traseiraClio(), k, 'clio_tras', 'classes') : medirFoto(traseiraVoyage(), k, 'voyage_tras', 'classes'); } catch (e) { reg.erro = true; } falta--; continue; }
+          if (c[k] === 'proc:clio' || c[k] === 'proc:voyage') { try { reg[k] = c[k] === 'proc:clio' ? medirFoto(traseiraClio(), k, 'clio_tras', 'classes') : medirFoto(traseiraVoyage(), k, 'voyage_tras', 'classes'); } catch (e) { reg.erro = true; console.warn('traseira desenhada falhou', e && e.message); } falta--; continue; }
           const f = FOTOS[c[k]]; if (!f) { reg.erro = true; continue; }
           const img = new Image(), mimg = new Image();
           let nImg = f.msk ? 2 : 1;
           const pronta = () => {
             if (--nImg > 0) return;
-            try { reg[k] = medirFoto(img, k, c[k], f.msk ? mimg : null, k === 'lado' ? c.ladoV0 : undefined); } catch (e) { reg.erro = true; }
+            try { reg[k] = medirFoto(img, k, c[k], f.msk ? mimg : null, k === 'lado' ? c.ladoV0 : k === 'tras' ? c.trasV0 : undefined); } catch (e) { reg.erro = true; }
             if (--falta === 0 && !reg.erro) { reg.pronto = true; reg.eixosLado = c.eixosLado; reg.altura = c.altura; reg.mascara = !!f.msk; reg.frente = frenteCarro(id); const av = reg.avisar; reg.avisar = []; for (const f2 of av) f2(); }
           };
           img.onload = pronta; mimg.onload = pronta; mimg.onerror = pronta;
@@ -4891,6 +4912,7 @@ function colideTrafego(TR, mc, agora) {
         for (let k = 0; k < passoT; k++) { const i = (t + k) * ST, fi = (t + k) * 7; nx += b[i + 12]; ny += b[i + 13]; nz += b[i + 14]; cx += f[fi]; cy += f[fi + 1]; cz += f[fi + 2]; }
         const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l; cx /= passoT; cy /= passoT; cz /= passoT;
         const pinta = (tp) => { for (let q = 0; q < passoT; q += 3) pintarTri(t + q, tp, mat); };
+        const pintaLiso = () => { const L0 = d.ladoProc.uv; for (let q = 0; q < passoT; q++) { const fi = (t + q) * 7, i = (t + q) * ST; f[fi + 5] = L0[0] + 0.0004; f[fi + 6] = L0[1] + 0.0004; u[i + 19] = MAT.fotoCarro; b[i + 15] = 127; } };
         // borda e teto da caixa de roda: sempre a vista de lado (lá a caixa escura está desenhada redonda)
         if (d.pocos && d.pocos.some((w) => Math.hypot(cz - w.z, Math.max(0, cy - w.y)) < w.ra + 1.2 && Math.abs(cx) > w.xi + 0.6)) { pinta('lado'); continue; }
         // (v89: as normais da lataria lisa já apontam pra fora; o teste antigo virava as do para-lama)
@@ -4904,10 +4926,23 @@ function colideTrafego(TR, mc, agora) {
           // na coluna A (do lado do para-brisa) só o que olha bem pro lado usa a lateral: a quina fica com a vista de cima,
           // senão os triângulos alternam vidro escuro / coluna branca e a coluna fica serrilhada e torta
           const naColunaA = d.zTetoF !== undefined && cz < d.zTetoF;
-          if (naColunaA ? (ax > 0.62 && ax > Math.abs(nz) * 1.2 && ny < 0.75) : (ax > 0.28 && ax > Math.abs(nz) * 0.75 && ny < 0.9)) tipoG = 'lado';
+          // (na lataria moldada a cabine afina pra cima: a coluna A aceita a lateral com a superfície mais inclinada)
+          const aA = d.liso ? (ax > 0.42 && ax > Math.abs(nz) * 0.9 && ny < 0.88) : (ax > 0.62 && ax > Math.abs(nz) * 1.2 && ny < 0.75);
+          if (naColunaA ? aA : (ax > 0.28 && ax > Math.abs(nz) * 0.75 && ny < 0.9)) tipoG = 'lado';
           else if (nz > 0.3) tipoG = 'tras';
           else tipoG = 'top';
+          // v91 (lataria moldada): onde a vista pega a superfície de raspão (quina da coluna C), a imagem estica e risca:
+          // ali vai lataria lisa, que tem a mesma cor das partes de lataria das imagens
+          if (d.liso && ((tipoG === 'tras' && ax > 0.34) || (tipoG === 'lado' && Math.abs(nz) > 0.6 && cz > 0))) { pintaLiso(); continue; }
           pinta(tipoG); continue;
+        }
+        // v91: faixa da cintura (onde a cabine nasce): sem ficar trocando de vista entre vizinhos
+        if (d.liso && cy > d.cintura(cz) - 1.0) {
+          if (ny > 0.92) pinta('top');
+          else if (ax > 0.25 && ax >= Math.abs(nz) * 0.9) pinta('lado');
+          else if (nz > 0.3 && ax < 0.42) pinta('tras');
+          else pintaLiso();
+          continue;
         }
         // v89: cada face com UMA vista, escolhida sem ficar trocando entre vizinhos (era isso que fazia os dentes):
         // a lateral vai até quase o teto/capô (o ombro da porta não pega mais a vista de cima com o vidro),
@@ -4930,7 +4965,7 @@ function colideTrafego(TR, mc, agora) {
           const v = t + k, fi = v * 7, i = v * ST, x = f[fi], y = f[fi + 1], z = f[fi + 2];
           let fu, fv;
           if (tipo === 'top') { fu = R.u0 + (z - d.zMin) / (d.zMax - d.zMin) * (R.u1 - R.u0); fv = R.v0 + (d.W / 2 - x) / d.W * (R.v1 - R.v0); }
-          else if (tipo === 'tras') { fu = R.u0 + (x + d.W / 2) / d.W * (R.u1 - R.u0); fv = R.v0 + (d.Ht - y) / d.Ht * (R.v1 - R.v0); }
+          else if (tipo === 'tras') { fu = R.u0 + (x + d.W / 2) / d.W * (R.u1 - R.u0); fv = d.vTras ? d.vTras(y) : R.v0 + (d.Ht - y) / d.Ht * (R.v1 - R.v0); }
           else if (tipo === 'frente') { fu = (d.W / 2 - x) / d.W; fv = ((d.hFrente || d.Ht * 0.5) - y) / ((d.hFrente || d.Ht * 0.5) - d.Ht * 0.15); }
           else if (d.ladoProc) { fu = (z - d.zMin) / d.L; fv = 1 - y / d.Ht; }
           else { const [ea, eb] = F.eixosLado; fu = ea + (z - d.zE0) / (d.zE1 - d.zE0) * (eb - ea); fv = R.v0 + (d.Ht - y) / d.Ht * (R.v1 - R.v0); if (fu < 0 || fu > 1) fu = -1; }
@@ -5167,11 +5202,14 @@ function colideTrafego(TR, mc, agora) {
       g.fillStyle = '#80858D'; g.fillRect(0, Yp(yB + 1.6), TW, Yp(yB) - Yp(yB + 1.6) + 2);
       // vidros
       let xTeto = md.vidro[0][0]; while (xTeto < md.vidro[md.vidro.length - 1][0] && yV(xTeto) < yt * 0.93) xTeto += 0.5;
-      const topo = (x) => Math.min(yV(x) - 2.2, yV(x - 3) - 0.4, yV(x + 3) - 0.4) - 3.2 * Math.max(0, Math.min(1, (xTeto + 1 - x) / 4));
+      const topo0 = (x) => Math.min(yV(x) - 2.2, yV(x - 3) - 0.4, yV(x + 3) - 0.4) - 3.2 * Math.max(0, Math.min(1, (xTeto + 1 - x) / 4));
+      // v91: o vidro acaba onde a lateral 3D acaba de verdade (a quina com o teto/para-brisa), medido na lataria
+      const topo = luz.crista ? (x) => Math.min(topo0(x), luz.crista(x) - 0.5) : topo0;
       const base = (x) => yC(x) + 0.5;
       // janela entre x0 e x1; a de trás termina inclinada (acompanha a coluna C: x1 embaixo, x1t em cima)
       const janela = (x0, x1, x1t) => {
         x1t = x1t === undefined ? x1 : x1t;
+        while (x0 < x1 - 2 && topo(x0) - base(x0) < 1.4) x0 += 0.2;   // começa onde o vidro já tem altura (sem risco sobrando na cintura)
         const xr = (y) => { const yb = base(x1), ytp = topo(x1t); return x1 + (x1t - x1) * Math.max(0, Math.min(1, (y - yb) / Math.max(0.1, ytp - yb))); };
         g.beginPath();
         const xm = Math.max(x1, x1t);
@@ -5236,13 +5274,15 @@ function colideTrafego(TR, mc, agora) {
     function traseiraVoyage() {
       // linhas da imagem a partir das alturas do perfil (teto = linha 18, chão = 250): o vidro termina na tampa do porta-malas
       const w = 260, h = 250, cx = w / 2, yt = 44, R = (y) => 18 + (1 - y / yt) * 232;
+      let cvOmbro = 0;
       const { cv } = desenhoComMascara(w, h, ({ forma, RR, POL, ELI }) => {
         const LAT = '#BFC3CA', ESC = '#2A2C31', LANT = '#B0242A', yD = R(30.2), yV = R(29.6);
+        cvOmbro = yV;
         for (const sg of [-1, 1]) forma(RR(cx + sg * 94 - 24, 214, 48, 36, 6), '#202125', false);
         // carroceria de baixo (para-lamas, tampa e para-choque), ombro arredondado na linha da tampa
         forma((c) => { c.moveTo(18, yD); c.quadraticCurveTo(6, yD + 2, 5, yD + 20); c.lineTo(6, 222); c.quadraticCurveTo(8, 238, 28, 238); c.lineTo(w - 28, 238); c.quadraticCurveTo(w - 8, 238, w - 6, 222); c.lineTo(w - 5, yD + 20); c.quadraticCurveTo(w - 6, yD + 2, w - 18, yD); c.closePath(); }, LAT, true);
         // cabine: colunas C largas e o vidro de trás até a tampa
-        forma((c) => { c.moveTo(30, yD + 2); c.bezierCurveTo(38, 52, 58, 20, cx, 18); c.bezierCurveTo(w - 58, 20, w - 38, 52, w - 30, yD + 2); c.closePath(); }, LAT, true);
+        forma((c) => { c.moveTo(20, yD + 2); c.bezierCurveTo(30, 52, 56, 20, cx, 18); c.bezierCurveTo(w - 56, 20, w - 30, 52, w - 20, yD + 2); c.closePath(); }, LAT, true);
         forma((c) => { c.moveTo(54, yV - 2); c.bezierCurveTo(62, 52, 78, 31, cx, 29); c.bezierCurveTo(w - 78, 31, w - 62, 52, w - 54, yV - 2); c.quadraticCurveTo(cx, yV + 2, 54, yV - 2); c.closePath(); }, '#3C4654', false, '#1C1F24');
         forma(POL([[78, yV - 8], [102, 40], [114, 40], [92, yV - 6]]), 'rgba(110,128,150,0.55)', false);
         forma(RR(cx - 16, 31, 32, 4, 2), '#B0242A', false);   // luz de freio do alto
@@ -5267,6 +5307,7 @@ function colideTrafego(TR, mc, agora) {
         for (const sg of [-1, 1]) forma(RR(cx + sg * 104 - 8, 206, 16, 5, 2), '#8E1F22', false);
         forma(ELI(64, 236, 6, 4), '#55585E', false);
       });
+      cv.__ombro = cvOmbro;
       return cv;
     }
     // ===== carro esculpido a partir das silhuetas dos desenhos (de trás, de cima e de lado) =====
@@ -5422,12 +5463,55 @@ function colideTrafego(TR, mc, agora) {
       // simétrico: média dos dois lados do desenho
       const sdTop = (z, x) => (sdTop0(z, x) + sdTop0(z, -x)) / 2, sdTras = (x, y) => (sdTras0(x, y) + sdTras0(-x, y)) / 2;
       const kQ = 2.5;
-      const corpo = (x, y, z) => {
+      let corpo, vTras = null, yDeV = null;
+      if (ehGolf) corpo = (x, y, z) => {
         const ax = Math.abs(x);
         let f = smax(sdTop(z, ax), sdTras(ax, y), kQ);
         f = smax(f, sdLado(z, y + 0.9 * (ax / hw0) * (ax / hw0)), kQ * 0.8);   // teto e capô levemente abaulados
         return smax(f, yb - y, 1.6);
       };
+      else {
+        // ===== v91: lataria "moldada", fatia por fatia (antes: interseção de 3 silhuetas = cabine em bloco) =====
+        // embaixo: largura da vista de cima x forma de baixo da traseira; cabine: nasce na linha da cintura do perfil
+        // e encolhe junto com o para-brisa e o vidro de trás (curva de verdade, colunas afinando, teto redondo)
+        const RT = F.tras, iw = RT.w, ih = RT.h, rTeto = RT.v0 * ih, rChao = RT.v1 * ih - 1, ic = Math.round((RT.u0 + RT.u1) / 2 * iw);
+        let ints = [];
+        for (let r = 0; r < ih; r++) {
+          if (r < rTeto - 1 || r > rChao + 1) { ints.push(null); continue; }
+          const row = r * iw, embaixo = r > rTeto + (rChao - rTeto) * 0.72;
+          let a = -1, b = -1;
+          if (!embaixo && RT.alfa[row + ic] > 128) { a = ic; b = ic; while (a > 0 && RT.alfa[row + a - 1] > 128) a--; while (b < iw - 1 && RT.alfa[row + b + 1] > 128) b++; }
+          if (embaixo || a < 0) { for (let x = 0; x < iw; x++) if (RT.alfa[row + x] > 128) { if (a < 0) a = x; b = x; } }
+          ints.push(a >= 0 ? [a, b] : null);
+        }
+        const meias = alisarIntervalos(ints, 3).map((v) => (v ? (v[1] - v[0]) / 2 : 0));
+        const mx = Math.max(1, ...meias);
+        // ombro (linha da cintura na imagem): começo do maior salto de largura; desenho do código já diz onde é
+        const rS = Math.round(RT.ombro * ih);
+        const am = (r) => { const r0 = Math.max(0, Math.min(ih - 2, Math.floor(r))), t = Math.max(0, Math.min(1, r - r0)); return ((meias[r0] || 0) * (1 - t) + (meias[r0 + 1] || 0) * t) / mx; };
+        const fL = (s2) => Math.max(0.35, am(rChao - (rChao - rS) * Math.max(0, Math.min(1, s2))));   // 0 chão, 1 ombro
+        const gR = (u2) => Math.max(0.04, am(rS - (rS - rTeto) * Math.max(0, Math.min(1, u2))));      // 0 ombro, 1 teto
+        const cint = (z) => yC(z / k) / yt * Ht;
+        const tetoV = (z) => { const x = z / k; return x > gx0 && x < gx1 ? yV(x) / yt * Ht : -1; };
+        const yOmb = cint(gx1 * k - 0.3);
+        // imagem de trás em 2 partes: a linha do ombro da imagem cai exatamente na tampa/base do vidro do 3D
+        vTras = (y) => (y >= yOmb ? rS - (y - yOmb) / (Ht - yOmb) * (rS - rTeto) : rS + (yOmb - y) / yOmb * (rChao - rS)) / ih;
+        yDeV = (v) => { const r = v * ih; return r <= rS ? yOmb + (rS - r) / Math.max(1, rS - rTeto) * (Ht - yOmb) : yOmb - (r - rS) / Math.max(1, rChao - rS) * yOmb; };
+        const smin = (a, b, kk) => { const h2 = Math.max(kk - Math.abs(a - b), 0) / kk; return Math.min(a, b) - h2 * h2 * kk * 0.25; };
+        corpo = (x, y, z) => {
+          const ax = Math.abs(x), cr = (ax / hw0) * (ax / hw0), c0 = cint(z), fl = fL(y / c0);
+          let f = smax(sdTop(z, ax / fl) * fl, y - (c0 - 0.8 * cr), 2.0);
+          const tv = tetoV(z);
+          if (tv > c0 + 0.2) {
+            // a cabine tem a forma da traseira na altura de verdade (lados em pé, como num carro), e o topo do vidro
+            // da frente e de trás curva nas pontas (mais quanto mais baixo é o vidro naquele ponto)
+            const g = gR((y - c0) / Math.max(1, Ht - c0)), baixa = 1 - Math.max(0, Math.min(1, (tv - c0) / Math.max(1, Ht - c0)));
+            const cab = smax(smax(sdTop(z, ax / g) * g, y - (tv - (0.9 + 3.2 * baixa) * cr), 1.6), c0 - 1.5 - y, 0.6);
+            f = smin(f, cab, 1.4);
+          }
+          return smax(f, yb - y, 1.6);
+        };
+      }
       // rodas: a face do pneu encosta na lataria MEDIDA em cima do eixo (nunca passa pra fora)
       const larguraEm = (y, z) => { let x = hw0 + 4; while (x > 0 && corpo(x, y, z) > 0) x -= 0.15; return x; };
       const pocos = eixos.map((ze) => {
@@ -5485,13 +5569,29 @@ function colideTrafego(TR, mc, agora) {
       }
       // lateral do Golf MK4 desenhada com as medidas do próprio carro (o desenho de lado é um recorte em 3/4 e não encaixa)
       const arcosMd = pocos.map((w) => ({ x: w.z / k, y: w.y / Ht * yt, rx: (w.ra + 0.3) / k, ry: (w.ra + 0.3) / Ht * yt }));
+      // v91: altura onde a lateral da cabine vira teto/para-brisa (normal deixa de olhar pro lado), em cada ponto do comprimento
+      let crista = null;
+      if (!ehGolf) {
+        const borda = (y, z) => { let x = hw0 + 2; while (x > 0 && corpo(x, y, z) > 0) x -= 0.5; if (x <= 0) return 0; let a = x, b2 = x + 0.5; for (let it = 0; it < 6; it++) { const mm = (a + b2) / 2; if (corpo(mm, y, z) > 0) b2 = mm; else a = mm; } return (a + b2) / 2; };
+        const pts = [];
+        for (let xm = gx0 + 0.5; xm < gx1; xm += 1) {
+          const z = xm * k, c0 = yC(xm) / yt * Ht, tv = yV(xm) / yt * Ht; let yE = c0;
+          for (let y = tv; y > c0 + 0.4; y -= 0.35) {
+            const xe = borda(y, z); if (xe <= 0) continue;
+            const e = 0.25, gx = corpo(xe + e, y, z) - corpo(xe - e, y, z), gy = corpo(xe, y + e, z) - corpo(xe, y - e, z), gz = corpo(xe, y, z + e) - corpo(xe, y, z - e);
+            if (gx / (Math.hypot(gx, gy, gz) || 1) > 0.62) { yE = y; break; }
+          }
+          pts.push([xm, yE / Ht * yt]);
+        }
+        if (pts.length > 2) { const c = cad(pts); crista = c; }
+      }
       // v90: todos com a lateral desenhada nas medidas do próprio carro (como o Golf); farol e lanterna dobram no canto
-      const luz = {};
-      if (F.tras && F.tras.lant) { const vt = (v) => yt * (1 - (v - F.tras.v0) / (F.tras.v1 - F.tras.v0)); luz.lant = [vt(F.tras.lant.b), vt(F.tras.lant.a), F.tras.lant.cor]; }
+      const luz = { crista };
+      if (F.tras && F.tras.lant) { const vt = (v) => (yDeV ? yDeV(v) / Ht : 1 - (v - F.tras.v0) / (F.tras.v1 - F.tras.v0)) * yt; luz.lant = [vt(F.tras.lant.b), vt(F.tras.lant.a), F.tras.lant.cor]; }
       { const hF = topoLado(zMin + 2), yf = (fv) => (hF - fv * (hF - Ht * 0.15)) / Ht * yt; luz.farol = [yf(0.36), yf(0.11)]; }
       const ladoProc = ehGolf ? ladoGolf(md, yC, yV, yt, arcosMd) : ladoCarro(opts.id, md, yC, yV, yt, arcosMd, luz);
       let xTeto = gx0; while (xTeto < gx1 && yV(xTeto) < yt * 0.93) xTeto += 0.5;
-      pintarComFotos(m, F, { quads: true, pocos, W, zMin, zMax, Ht, zE0, zE1, L, hFrente: topoLado(zMin + 2), ladoProc, cintura: (z) => yC(z / k) / yt * Ht, zTetoF: ladoProc ? xTeto * k : undefined });
+      pintarComFotos(m, F, { quads: true, pocos, vTras, liso: !ehGolf && !!ladoProc, W, zMin, zMax, Ht, zE0, zE1, L, hFrente: topoLado(zMin + 2), ladoProc, cintura: (z) => yC(z / k) / yt * Ht, zTetoF: ladoProc ? xTeto * k : undefined });
       escurecerBaixo(m, pocos, yb);
       if (ladoProc) retrovisores(m, F, (z) => yC(z / k) / yt * Ht, (z, y) => { let x = hw0 + 2; while (x > 0 && corpo(x, y, z) > 0) x -= 0.2; return x; }, (ehGolf ? -15.5 : LADO_SPEC[opts.id].xa) * k);
       // escada do Uno no rack do teto (a ilustração de cima não tem; a de trás e a de lado tinham)
@@ -6291,7 +6391,7 @@ function colideTrafego(TR, mc, agora) {
         // pista expressa
         const n0 = m.n;
         quadOri(m, pt(A, -A.w, 0), pt(A, A.w, 0), pt(B, B.w, 0), pt(B, -B.w, 0), 0, 1, 0, K.asf, MAT.asfalto, [[0, vA], [1, vA], [1, vB], [0, vB]]);
-        marcarExtra(m, n0, 4);
+        marcarExtra(m, n0, 5);   // v91: 5 faixas
         // obra: faixa fechada com zebrado
         for (const [lado, fa, fb] of [[-1, A.fe, B.fe], [1, A.fd, B.fd]]) {
           if (fa < 4 && fb < 4) continue;
@@ -8146,12 +8246,12 @@ void main() {
     if (abs(fu - 0.3) < 0.08 || abs(fu - 0.7) < 0.08) base *= 0.93;
     float lw = 0.0075 * 4.0 / fx;
     bool linha = u < 0.013 || u > 0.987;
-    for (int i = 1; i < 4; i++) { if (float(i) >= fx) break; if (abs(u - float(i) / fx) < lw && fract(v / 160.0) < 0.45) linha = true; }
+    for (int i = 1; i < 5; i++) { if (float(i) >= fx) break; if (abs(u - float(i) / fx) < lw && fract(v / 160.0) < 0.45) linha = true; }
     if (linha) base = vec3(0.86, 0.85, 0.80);
     if (uNoite > 0.0) {
       float ds = mod(v, 150.0); ds = min(ds, 150.0 - ds);
       float d2 = mod(v - 40.0, 300.0); d2 = min(d2, 300.0 - d2);
-      float k = max(exp(-(ds * ds + pow((u - 0.9) * 420.0, 2.0)) / 9000.0), exp(-(d2 * d2 + pow((u - 0.1) * 420.0, 2.0)) / 9000.0));
+      float k = max(exp(-(ds * ds + pow((u - 0.9) * 525.0, 2.0)) / 9000.0), exp(-(d2 * d2 + pow((u - 0.1) * 525.0, 2.0)) / 9000.0));
       emis = max(emis, floor(k * 3.0) / 3.0 * 0.55 * uNoite);
       base = mix(base, base * vec3(1.5, 1.25, 0.9), floor(k * 3.0) / 3.0 * uNoite);
     }
@@ -12477,7 +12577,7 @@ void main() {
     ctx.lineDashOffset = pts[i0].s % 60;
     ctx.strokeStyle = 'rgba(242, 242, 242, 0.2)';
     ctx.lineWidth = 3;
-    for (const f of [-0.5, 0, 0.5]) {
+    for (const f of [-0.6, -0.2, 0.2, 0.6]) {
       ctx.beginPath();
       for (let i = i0; i <= i1; i++) { const p = pts[i], o = p.w * f; if (i === i0) ctx.moveTo(p.x + Math.cos(p.th) * o, p.y + Math.sin(p.th) * o); else ctx.lineTo(p.x + Math.cos(p.th) * o, p.y + Math.sin(p.th) * o); }
       ctx.stroke();
@@ -13385,7 +13485,7 @@ void main() {
         faixa(A, B, -wA, wA, -wB, wB, mix((luz ? PAL.asfLuz : PAL.asf)[par], f));
         faixa(A, B, -wA + 3, -wA + 7, -wB + 3, -wB + 7, mix(PAL.linha, f));
         faixa(A, B, wA - 7, wA - 3, wB - 7, wB - 3, mix(PAL.linha, f));
-        if (Math.floor(sm / 80) & 1) for (const fr of [-0.5, 0, 0.5]) faixa(A, B, wA * fr - 2.5, wA * fr + 2.5, wB * fr - 2.5, wB * fr + 2.5, mix(PAL.linha, f));
+        if (Math.floor(sm / 80) & 1) for (const fr of [-0.6, -0.2, 0.2, 0.6]) faixa(A, B, wA * fr - 2.5, wA * fr + 2.5, wB * fr - 2.5, wB * fr + 2.5, mix(PAL.linha, f));
         // obra: faixa fechada com zebrado
         if (A.fe > 0.5 || B.fe > 0.5) faixa(A, B, -wA, -wA + A.fe, -wB, -wB + B.fe, mix(PAL.obra[Math.floor(sm / 40) & 1], f));
         if (A.fd > 0.5 || B.fd > 0.5) faixa(A, B, wA - A.fd, wA, wB - B.fd, wB, mix(PAL.obra[Math.floor(sm / 40) & 1], f));
