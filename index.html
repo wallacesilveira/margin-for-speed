@@ -1550,8 +1550,8 @@ function colideTrafego(TR, mc, agora) {
   const MODELOS = {
     escada: {
       nome: 'Fiat Uno', real: 'Mille com escada de técnico', L: 80, W: 42, eixos: [-27, 27], bevel: 2, raio2d: 6,
-      corpo: [[-40, 8], [-40, 20], [-37, 23], [-20, 26], [38, 27], [40, 25], [40, 8]],
-      vidro: [[-21, 26], [-9, 44], [33, 44], [38, 27]], teto: [-8, 32, 44], pilarB: 11, pilarC: [28, 33],
+      corpo: [[-40, 8], [-40, 16.5], [-39.6, 19.6], [-38.4, 21.8], [-35.5, 23.2], [-28, 24.4], [-21, 25.6], [0, 26.2], [30, 26.8], [37, 27.2], [39.2, 26.4], [40, 24.6], [40, 8]],
+      vidro: [[-21, 25.6], [-17.5, 30.5], [-14, 35.6], [-11.2, 39.8], [-9.2, 42.6], [-7, 43.7], [-4, 44], [28, 44], [31, 43.6], [33.2, 42.4], [35, 39.6], [36.4, 35.2], [37.4, 30.6], [38, 27.2]], teto: [-7, 31, 44], pilarB: 11, pilarC: [30, 35],
       padrao: { cor: '#EEEEF2', roda: 'prata', aro: 13, altura: 0 }, extra: 'escada'
     },
     sapao: {
@@ -1562,20 +1562,20 @@ function colideTrafego(TR, mc, agora) {
     },
     bolinha: {
       nome: 'Renault Clio', real: 'Clio 2005', L: 78, W: 42, eixos: [-26, 26], bevel: 4, raio2d: 13,
-      corpo: [[-39, 9], [-39, 16], [-37, 20], [-33, 23], [-18, 27], [30, 28], [35, 26], [38, 22], [39, 17], [39, 9]],
-      vidro: [[-19, 27], [-11, 36], [-4, 41], [5, 43.5], [17, 43.5], [26, 40], [32, 34], [35, 28]], teto: [1, 20, 43.5], pilarB: 3, pilarC: [15, 25],
+      corpo: [[-39, 9], [-39, 15], [-38.6, 18], [-37.4, 20.6], [-35, 22.6], [-30, 24.2], [-24, 25.6], [-19, 26.6], [0, 27.6], [22, 28.2], [29, 28.2], [33.5, 27.2], [36.6, 25], [38.4, 21.6], [39, 17.5], [39, 9]],
+      vidro: [[-19, 26.6], [-15.5, 30.6], [-12, 34.6], [-8.5, 38], [-5, 40.6], [-1, 42.4], [3, 43.3], [8, 43.5], [15, 43.3], [19.5, 42.4], [23.5, 40.4], [26.8, 37.6], [29.6, 34.2], [31.8, 31], [33.5, 28.6], [34.4, 27.6]], teto: [3, 15, 43.5], pilarB: 3, pilarC: [18, 27],
       padrao: { cor: '#C8202E', roda: 'prata', aro: 14, altura: 0 }
     },
     astra: {
-      nome: 'Chevrolet Astra', real: 'Astra hatch', L: 88, W: 44, eixos: [-30, 29], bevel: 3, raio2d: 9,
-      corpo: [[-44, 8], [-44, 18], [-42, 21], [-21, 27], [38, 30], [43, 27], [44, 8]],
-      vidro: [[-22, 27], [-4, 44], [14, 44.5], [24, 43], [40, 30]], teto: [-3, 22, 44.5], pilarB: 4, pilarC: [16, 31],
+      nome: 'Chevrolet Astra', real: 'Astra sedã', L: 88, W: 44, eixos: [-30, 29], bevel: 3, raio2d: 9,
+      corpo: [[-44, 8], [-44, 16.5], [-43.4, 19.6], [-41.8, 21.8], [-38.5, 23.2], [-32, 24.4], [-22, 26.2], [0, 27.6], [20, 28.6], [30, 29.4], [37, 29.8], [41, 29.6], [43.2, 28.4], [44, 26], [44, 8]],
+      vidro: [[-22, 26.2], [-17.5, 31], [-13, 35.6], [-9, 39.4], [-5, 42.4], [-1, 44], [3, 44.5], [11, 44.5], [15, 44], [18.6, 42.6], [22, 40], [25.2, 36.6], [28.4, 32.8], [31, 30.2], [33, 29.6]], teto: [-1, 15, 44.5], pilarB: 4, pilarC: [19, 30],
       padrao: { cor: '#1E1F24', roda: 'prata', aro: 15, altura: 0 }
     },
     voyage: {
       nome: 'VW Voyage', real: 'Voyage G5 sedã', L: 94, W: 44, eixos: [-32, 27], bevel: 3, raio2d: 8,
-      corpo: [[-47, 8], [-47, 19], [-44, 23], [-22, 27], [28, 29], [45, 30], [47, 27], [47, 8]],
-      vidro: [[-23, 27], [-8, 44], [13, 44], [29, 29]], teto: [-7, 12, 44], pilarB: -2, pilarC: [6, 18],
+      corpo: [[-47, 8], [-47, 17], [-46.4, 20], [-44.8, 22.2], [-41, 23.6], [-34, 24.8], [-23, 26.8], [0, 28], [24, 29], [33, 29.8], [41, 30.2], [45, 29.8], [46.6, 28.2], [47, 25.6], [47, 8]],
+      vidro: [[-23, 26.8], [-18.5, 31.6], [-14, 36.2], [-10, 39.8], [-6, 42.6], [-2, 43.8], [2, 44], [11, 44], [14.5, 43.2], [18, 41], [21.5, 37.6], [25, 33.6], [28, 30.6], [30.5, 29.4]], teto: [-2, 11, 44], pilarB: -2, pilarC: [12, 26],
       padrao: { cor: '#B9BEC7', roda: 'prata', aro: 15, altura: 0 }
     }
   };
@@ -4594,7 +4594,7 @@ function colideTrafego(TR, mc, agora) {
     const FOTOS_CFG = { sapao: { tras: 'sapao_trasp', top: 'sapao_top', lado: 'sapao_lado', eixosLado: [0.18, 0.83], altura: 46 },
       astra: { tras: 'astra_tras', top: 'astra_top', lado: 'astra_lado', eixosLado: [0.125, 0.87], altura: 46 },
       escada: { tras: 'escada_tras', top: 'escada_top', lado: 'escada_lado', eixosLado: [0.15, 0.85], altura: 49, ladoV0: 0.215 },
-      voyage: { tras: 'voyage_trass', top: 'voyage_top', lado: 'voyage_lado', eixosLado: [0.12, 0.81], altura: 45 },
+      voyage: { tras: 'proc:voyage', top: 'voyage_top', lado: 'voyage_lado', eixosLado: [0.12, 0.81], altura: 45 },
       // v89: Clio com a lataria das ilustrações (a traseira é desenhada no código; não tem ilustração de trás)
       bolinha: { tras: 'proc:clio', top: 'bolinha_top', lado: 'bolinha_lado', eixosLado: [0.135, 0.885], altura: 45 } };
     const fotosCache = {};
@@ -4668,6 +4668,17 @@ function colideTrafego(TR, mc, agora) {
       }
       r.alfa = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) r.alfa[i] = a[i * 4 + 3];
       r.w = w; r.h = h;
+      if (tipo === 'tras') {   // v90: altura das lanternas (vermelho nas pontas): a lateral continua a lanterna na quina
+        const q = g.getImageData(0, 0, w, h).data; let a0 = 1e9, a1 = -1, sr = 0, sgr = 0, sb = 0, n = 0;
+        const xa0 = Math.round(r.u0 * w), xa1 = Math.round(r.u1 * w), fx = Math.max(3, Math.round((xa1 - xa0) * 0.13));
+        for (let y = 0; y < h; y++) {
+          let c = 0;
+          for (const [xs, xf] of [[xa0, xa0 + fx], [xa1 - fx, xa1]]) for (let x = Math.max(0, xs); x < Math.min(w, xf); x++) {
+            const i = (y * w + x) * 4; if (q[i + 3] > 128 && q[i] > 110 && q[i] > q[i + 1] * 1.7 && q[i] > q[i + 2] * 1.5) { c++; sr += q[i]; sgr += q[i + 1]; sb += q[i + 2]; n++; } }
+          if (c >= 3) { a0 = Math.min(a0, y); a1 = Math.max(a1, y); }
+        }
+        if (a1 > a0 && n) r.lant = { a: a0 / h, b: (a1 + 1) / h, cor: 'rgb(' + Math.round(sr / n) + ',' + Math.round(sgr / n) + ',' + Math.round(sb / n) + ')' };
+      }
       sanearFoto(g, w, h, 2);   // v89: sem contorno preto na borda e sem fundo transparente
       r.uv = P3.atlas.imagem('foto|' + chave, cv, w, h);
       return r;
@@ -4810,32 +4821,33 @@ function colideTrafego(TR, mc, agora) {
     }
     // traseira do Clio (não tem desenho de trás): lanternas altas nas colunas, vidro redondo, losango e placa no para-choque
     function traseiraClio() {
-      const w = 260, h = 250, cx = w / 2;
+      // linhas a partir das alturas do perfil do Clio (teto = linha 14, chão = 250)
+      const w = 260, h = 250, cx = w / 2, yt = 43.5, R = (y) => 14 + (1 - y / yt) * 236;
       const { cv } = desenhoComMascara(w, h, ({ forma, RR, POL, ELI }) => {
-        const LAT = '#BFC3CA', ESC = '#2A2C31';
-        // pneus aparecendo embaixo
+        const LAT = '#BFC3CA', ESC = '#2A2C31', yO = R(28.2), yV = R(27.6);
         for (const sg of [-1, 1]) forma(RR(cx + sg * 92 - 24, 212, 48, 38, 6), '#202125', false);
-        // lataria: para-choque e tampa
-        forma((c) => { c.moveTo(14, 128); c.quadraticCurveTo(6, 128, 6, 150); c.lineTo(8, 222); c.quadraticCurveTo(10, 238, 30, 238); c.lineTo(w - 30, 238); c.quadraticCurveTo(w - 10, 238, w - 8, 222); c.lineTo(w - 6, 150); c.quadraticCurveTo(w - 6, 128, w - 14, 128); c.closePath(); }, LAT, true);
-        // cabine (vidro + colunas) com o teto redondo
-        forma((c) => { c.moveTo(22, 132); c.bezierCurveTo(30, 60, 52, 16, cx, 14); c.bezierCurveTo(w - 52, 16, w - 30, 60, w - 22, 132); c.closePath(); }, LAT, true);
+        // tampa e para-choque (ombro redondo na base do vidro)
+        forma((c) => { c.moveTo(16, yO); c.quadraticCurveTo(6, yO + 4, 6, yO + 24); c.lineTo(8, 222); c.quadraticCurveTo(10, 238, 30, 238); c.lineTo(w - 30, 238); c.quadraticCurveTo(w - 10, 238, w - 8, 222); c.lineTo(w - 6, yO + 24); c.quadraticCurveTo(w - 6, yO + 4, w - 16, yO); c.closePath(); }, LAT, true);
+        // cabine redonda (a "bolinha")
+        forma((c) => { c.moveTo(20, yO + 4); c.bezierCurveTo(26, 56, 50, 15, cx, 14); c.bezierCurveTo(w - 50, 15, w - 26, 56, w - 20, yO + 4); c.closePath(); }, LAT, true);
         // vidro de trás
-        forma((c) => { c.moveTo(48, 112); c.bezierCurveTo(54, 58, 72, 30, cx, 28); c.bezierCurveTo(w - 72, 30, w - 54, 58, w - 48, 112); c.quadraticCurveTo(cx, 120, 48, 112); c.closePath(); }, '#3C4654', false, '#1C1F24');
-        forma(POL([[70, 96], [96, 40], [110, 40], [86, 100]]), 'rgba(110,128,150,0.55)', false);
-        forma(RR(cx - 18, 30, 36, 5, 2), '#B0242A', false);                                // luz de freio do alto
-        // lanternas altas nas quinas
+        forma((c) => { c.moveTo(46, yV - 2); c.bezierCurveTo(52, 52, 72, 27, cx, 25); c.bezierCurveTo(w - 72, 27, w - 52, 52, w - 46, yV - 2); c.quadraticCurveTo(cx, yV + 4, 46, yV - 2); c.closePath(); }, '#3C4654', false, '#1C1F24');
+        forma(POL([[70, yV - 8], [96, 36], [108, 36], [84, yV - 6]]), 'rgba(110,128,150,0.55)', false);
+        forma(RR(cx - 18, 27, 36, 4, 2), '#B0242A', false);   // luz de freio do alto
+        // lanternas altas nas quinas (da base do vidro até o para-choque), com a faixa clara de ré
+        const l0 = R(27.4), l1 = R(16.2);
         for (const sg of [-1, 1]) {
-          const xo = sg > 0 ? w - 10 : 10, xi = sg > 0 ? w - 46 : 46;
-          forma(POL([[xo, 104], [xi, 112], [xi + sg * 2, 176], [xo, 182]]), '#B0242A', false, '#5A1418');
-          forma(POL([[xo - sg * 2, 140], [xi + sg * 1, 142], [xi + sg * 2, 156], [xo - sg * 2, 156]]), '#E6E8EC', false);
-          forma(POL([[xo - sg * 2, 158], [xi + sg * 2, 158], [xi + sg * 2, 168], [xo - sg * 2, 170]]), '#E8A23A', false);
+          const P = (x, y) => [sg < 0 ? x : w - x, y];
+          forma(POL([P(9, l0 + 2), P(26, l0), P(44, l0 + 4), P(44, l1 - 2), P(10, l1)]), '#B0242A', false, '#5A1418');
+          forma(POL([P(11, l0 + (l1 - l0) * 0.42), P(43, l0 + (l1 - l0) * 0.42), P(43, l0 + (l1 - l0) * 0.6), P(11, l0 + (l1 - l0) * 0.6)]), '#E6E8EC', false);
+          forma(POL([P(11, l0 + (l1 - l0) * 0.62), P(43, l0 + (l1 - l0) * 0.62), P(43, l0 + (l1 - l0) * 0.74), P(11, l0 + (l1 - l0) * 0.74)]), '#E8A23A', false);
         }
         // losango da Renault e friso da tampa
-        forma(POL([[cx, 136], [cx + 9, 150], [cx, 164], [cx - 9, 150]]), '#C9CED6', false, '#6A6E76');
-        forma((c) => c.rect(56, 182, w - 112, 2), '#8F949C', false);
-        // para-choque: placa e faixa escura embaixo, escapamento
-        forma(RR(cx - 36, 192, 72, 20, 2), '#F1F2EE', false, '#555A62');
-        forma(RR(16, 222, w - 32, 14, 5), ESC, false);
+        forma(POL([[cx, yV + 12], [cx + 9, yV + 26], [cx, yV + 40], [cx - 9, yV + 26]]), '#C9CED6', false, '#6A6E76');
+        forma((c) => c.rect(50, R(16.8), w - 100, 2), '#8F949C', false);
+        // para-choque: placa, faixa escura embaixo, escapamento
+        forma(RR(cx - 36, R(15.2), 72, 20, 2), '#F1F2EE', false, '#555A62');
+        forma(RR(16, 220, w - 32, 16, 5), ESC, false);
         forma(ELI(62, 236, 6, 4), '#55585E', false);
       });
       return cv;
@@ -4848,7 +4860,7 @@ function colideTrafego(TR, mc, agora) {
         reg = fotosCache[id] = { pronto: false, avisar: [] };
         let falta = 3;
         for (const k of ['tras', 'top', 'lado']) {
-          if (c[k] === 'proc:clio') { try { reg[k] = medirFoto(traseiraClio(), k, 'clio_tras', 'classes'); } catch (e) { reg.erro = true; } falta--; continue; }
+          if (c[k] === 'proc:clio' || c[k] === 'proc:voyage') { try { reg[k] = c[k] === 'proc:clio' ? medirFoto(traseiraClio(), k, 'clio_tras', 'classes') : medirFoto(traseiraVoyage(), k, 'voyage_tras', 'classes'); } catch (e) { reg.erro = true; } falta--; continue; }
           const f = FOTOS[c[k]]; if (!f) { reg.erro = true; continue; }
           const img = new Image(), mimg = new Image();
           let nImg = f.msk ? 2 : 1;
@@ -5129,6 +5141,134 @@ function colideTrafego(TR, mc, agora) {
         for (let k = 0; k < 6; k++) { const i = (t + k) * ST; u[i + 16] = 30; u[i + 17] = 31; u[i + 18] = 35; u[i + 19] = MAT.liso; b[i + 15] = 0; }
       }
     }
+    // ===== v90: lateral desenhada pra cada modelo, do mesmo jeito que a do Golf =====
+    // (a ilustração de lado é um recorte em 3/4, visto de cima: no 3D os vidros, portas e colunas saíam tortos)
+    // medidas em unidades do perfil (x: frente negativa; y: chão = 0, teto = yt)
+    const LADO_SPEC = {
+      escada: { xa: -17.6, pb: 11, pbL: 1.6, xe: 31.8, xeTopo: 30.4, portas: [[-19.6, 'reta'], [11.9, 'reta']], mac: [7.6], pisca: -33.5, faixaUno: true, tampa: 27 },
+      bolinha: { xa: -15.6, pb: 3, pbL: 1.4, xe: 22.6, xeTopo: 18.4, portas: [[-17.8, 'reta'], [3, 'reta'], [25.2, 'roda']], mac: [-2, 19.6], friso: [-17, 25, 16.2, 1.7], pisca: -31.5 },
+      astra: { xa: -16.8, pb: 4, pbL: 1.4, xe: 25.4, xeTopo: 21.8, dv: 20.4, portas: [[-20, 'reta'], [4, 'reta'], [26.6, 'roda']], mac: [-1.4, 21], vinco: 17.2, pisca: -35 },
+      voyage: { xa: -17.8, pb: -2, pbL: 1.4, xe: 21.6, xeTopo: 17.6, dv: 16.8, portas: [[-21.4, 'reta'], [-2, 'reta'], [23, 'roda']], mac: [-7.4, 16.4], vinco: 17.6, pisca: -38 }
+    };
+    function ladoCarro(id, md, yC, yV, yt, arcos, luz) {
+      const S = LADO_SPEC[id]; if (!S) return null;
+      const TW = 512, TH = 184, cv = document.createElement('canvas'); cv.width = TW; cv.height = TH;
+      const g = cv.getContext('2d'), hL = md.L / 2;
+      const X = (x) => (x + hL) / md.L * TW, Yp = (y) => (1 - y / yt) * TH;
+      const yB = yt * 0.2;
+      // lataria: clara no ombro, mais escura embaixo (cinza neutro = vira a cor do carro)
+      const gr = g.createLinearGradient(0, Yp(26), 0, Yp(yB));
+      gr.addColorStop(0, '#CDD1D7'); gr.addColorStop(0.18, '#C2C6CD'); gr.addColorStop(1, '#A9AEB6');
+      g.fillStyle = '#C4C8CF'; g.fillRect(0, 0, TW, TH); g.fillStyle = gr; g.fillRect(0, Yp(27.5), TW, TH);
+      // vinco do ombro logo abaixo dos vidros
+      g.strokeStyle = '#D8DCE1'; g.lineWidth = 2; g.beginPath();
+      for (let x = -hL + 2; x <= hL - 1; x += 1) { const y = yC(x) - 1.6; x === -hL + 2 ? g.moveTo(X(x), Yp(y)) : g.lineTo(X(x), Yp(y)); } g.stroke();
+      // soleira
+      g.fillStyle = '#80858D'; g.fillRect(0, Yp(yB + 1.6), TW, Yp(yB) - Yp(yB + 1.6) + 2);
+      // vidros
+      let xTeto = md.vidro[0][0]; while (xTeto < md.vidro[md.vidro.length - 1][0] && yV(xTeto) < yt * 0.93) xTeto += 0.5;
+      const topo = (x) => Math.min(yV(x) - 2.2, yV(x - 3) - 0.4, yV(x + 3) - 0.4) - 3.2 * Math.max(0, Math.min(1, (xTeto + 1 - x) / 4));
+      const base = (x) => yC(x) + 0.5;
+      // janela entre x0 e x1; a de trás termina inclinada (acompanha a coluna C: x1 embaixo, x1t em cima)
+      const janela = (x0, x1, x1t) => {
+        x1t = x1t === undefined ? x1 : x1t;
+        const xr = (y) => { const yb = base(x1), ytp = topo(x1t); return x1 + (x1t - x1) * Math.max(0, Math.min(1, (y - yb) / Math.max(0.1, ytp - yb))); };
+        g.beginPath();
+        const xm = Math.max(x1, x1t);
+        let primeiro = true;
+        for (let x = x0; x <= xm + 0.01; x += 0.4) { const y = Math.max(base(x) + 0.2, topo(x)); if (x > xr(y)) break; primeiro ? g.moveTo(X(x), Yp(y)) : g.lineTo(X(x), Yp(y)); primeiro = false; }
+        g.lineTo(X(x1t), Yp(Math.max(base(x1t) + 0.2, topo(x1t)))); g.lineTo(X(x1), Yp(base(x1))); g.lineTo(X(x0), Yp(base(x0))); g.closePath();
+        const gv = g.createLinearGradient(0, Yp(yt - 2), 0, Yp(yt * 0.6)); gv.addColorStop(0, '#465466'); gv.addColorStop(1, '#232B35');
+        g.fillStyle = gv; g.fill();
+        // reflexo na diagonal (só dentro do vidro)
+        g.save(); g.clip(); g.fillStyle = 'rgba(96,118,142,0.5)';
+        const x0r = (x0 + Math.min(x1, x1t)) / 2 - 2; g.beginPath(); g.moveTo(X(x0r), Yp(yt)); g.lineTo(X(x0r + 5), Yp(yt)); g.lineTo(X(x0r - 2), Yp(yt * 0.5)); g.lineTo(X(x0r - 7), Yp(yt * 0.5)); g.fill();
+        g.restore(); g.strokeStyle = '#1A1D22'; g.lineWidth = 2.2; g.stroke();
+      };
+      janela(S.xa, S.pb - S.pbL);
+      janela(S.pb + S.pbL, S.xe, S.xeTopo);
+      // coluna B preta e a divisória do vidro fixo
+      g.fillStyle = '#1C1F24';
+      g.fillRect(X(S.pb - S.pbL), Yp(topo(S.pb) + 0.4), X(S.pb + S.pbL) - X(S.pb - S.pbL), Yp(base(S.pb)) - Yp(topo(S.pb) + 0.4));
+      if (S.dv) g.fillRect(X(S.dv - 0.5), Yp(topo(S.dv)), X(S.dv + 0.5) - X(S.dv - 0.5), Yp(base(S.dv)) - Yp(topo(S.dv)));
+      // portas, maçanetas, frisos
+      g.strokeStyle = '#5A6069'; g.lineWidth = 1.6;
+      const linha = (pts) => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(X(x), Yp(y)) : g.moveTo(X(x), Yp(y))); g.stroke(); };
+      for (const [xp, tipo] of S.portas) {
+        if (tipo === 'roda') linha([[xp, yC(xp)], [xp, 18.5], [xp - 2.2, 16.2]]);
+        else linha([[xp + 0.4, yC(xp) - 0.2], [xp, yB + 2]]);
+      }
+      linha([[S.portas[0][0] + 2, yB + 4.6], [S.portas[S.portas.length - 1][0] - 1, yB + 4.6]]);
+      for (const xh of S.mac) {
+        const y = yC(xh) - 3.4;
+        g.fillStyle = '#5A6069'; g.fillRect(X(xh - 2.4), Yp(y + 0.6), X(xh + 2.4) - X(xh - 2.4), Yp(y - 0.6) - Yp(y + 0.6));
+        g.fillStyle = '#B4B9C0'; g.fillRect(X(xh - 2), Yp(y + 0.3), X(xh + 2) - X(xh - 2), Yp(y - 0.3) - Yp(y + 0.3));
+      }
+      if (S.vinco) { g.strokeStyle = '#B2B7BE'; g.lineWidth = 1.4; linha([[S.portas[0][0] - 8, S.vinco], [hL - 4, S.vinco + 0.8]]); }
+      if (S.friso) { const [x0, x1, y, hh] = S.friso; g.fillStyle = '#2E3036'; g.fillRect(X(x0), Yp(y + hh), X(x1) - X(x0), Yp(y) - Yp(y + hh)); }
+      if (S.tampa) { g.strokeStyle = '#7A8089'; g.lineWidth = 1.3; g.beginPath(); g.arc(X(S.tampa), Yp(yC(S.tampa) - 4.2), 5, 0, 7); g.stroke(); }
+      if (S.faixaUno) {
+        // as duas faixas do Uno (laranja e azul) subindo no fim
+        for (const [dy, cor] of [[0, '#E39A3C'], [-1.5, '#4E78B4']]) {
+          g.strokeStyle = cor; g.lineWidth = 3.2; g.beginPath();
+          for (let x = -4; x <= 37; x += 1) { const y = 15.6 + dy + (x > 24 ? (x - 24) * 0.32 : 0); x === -4 ? g.moveTo(X(x), Yp(y)) : g.lineTo(X(x), Yp(y)); }
+          g.stroke();
+        }
+      }
+      g.fillStyle = '#E8A23A'; g.beginPath(); g.ellipse(X(S.pisca), Yp(yC(S.pisca) - 2.6), 4, 2.4, 0, 0, 7); g.fill();
+      // farol e lanterna dobrando no canto, na mesma altura dos desenhos de frente e de trás
+      if (luz.farol) { const [y0, y1] = luz.farol; g.fillStyle = '#D6E4F2'; g.fillRect(0, Yp(y1), X(-hL + 2.2), Yp(y0) - Yp(y1)); }
+      if (luz.lant) {
+        const [y0, y1, cor] = luz.lant;
+        g.fillStyle = cor; g.beginPath(); g.moveTo(X(hL - 3.2), Yp(y1)); g.lineTo(TW, Yp(y1)); g.lineTo(TW, Yp(y0)); g.lineTo(X(hL - 2.2), Yp(y0)); g.closePath(); g.fill();
+        g.strokeStyle = 'rgba(60,10,14,0.7)'; g.lineWidth = 1.4; g.stroke();
+      }
+      // caixas de roda escuras (borda redonda)
+      g.fillStyle = '#1D1E22';
+      for (const a of arcos || []) { g.beginPath(); g.ellipse(X(a.x), Yp(a.y), a.rx / md.L * TW, a.ry / yt * TH, 0, 0, 7); g.fill(); }
+      // só a lataria (cinza neutro) vira a cor do carro
+      { const im = g.getImageData(0, 0, TW, TH), d = im.data;
+        for (let i = 0; i < d.length; i += 4) { const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]), l = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; d[i + 3] = mx - mn < 14 && l > 70 ? 255 : 200; }
+        g.putImageData(im, 0, 0); }
+      return { uv: P3.atlas.imagem('foto|lado-' + id, cv, TW, TH) };
+    }
+    // traseira do Voyage G5 (não tem ilustração de trás): lanternas largas nos para-lamas, placa e VW na tampa do porta-malas
+    function traseiraVoyage() {
+      // linhas da imagem a partir das alturas do perfil (teto = linha 18, chão = 250): o vidro termina na tampa do porta-malas
+      const w = 260, h = 250, cx = w / 2, yt = 44, R = (y) => 18 + (1 - y / yt) * 232;
+      const { cv } = desenhoComMascara(w, h, ({ forma, RR, POL, ELI }) => {
+        const LAT = '#BFC3CA', ESC = '#2A2C31', LANT = '#B0242A', yD = R(30.2), yV = R(29.6);
+        for (const sg of [-1, 1]) forma(RR(cx + sg * 94 - 24, 214, 48, 36, 6), '#202125', false);
+        // carroceria de baixo (para-lamas, tampa e para-choque), ombro arredondado na linha da tampa
+        forma((c) => { c.moveTo(18, yD); c.quadraticCurveTo(6, yD + 2, 5, yD + 20); c.lineTo(6, 222); c.quadraticCurveTo(8, 238, 28, 238); c.lineTo(w - 28, 238); c.quadraticCurveTo(w - 8, 238, w - 6, 222); c.lineTo(w - 5, yD + 20); c.quadraticCurveTo(w - 6, yD + 2, w - 18, yD); c.closePath(); }, LAT, true);
+        // cabine: colunas C largas e o vidro de trás até a tampa
+        forma((c) => { c.moveTo(30, yD + 2); c.bezierCurveTo(38, 52, 58, 20, cx, 18); c.bezierCurveTo(w - 58, 20, w - 38, 52, w - 30, yD + 2); c.closePath(); }, LAT, true);
+        forma((c) => { c.moveTo(54, yV - 2); c.bezierCurveTo(62, 52, 78, 31, cx, 29); c.bezierCurveTo(w - 78, 31, w - 62, 52, w - 54, yV - 2); c.quadraticCurveTo(cx, yV + 2, 54, yV - 2); c.closePath(); }, '#3C4654', false, '#1C1F24');
+        forma(POL([[78, yV - 8], [102, 40], [114, 40], [92, yV - 6]]), 'rgba(110,128,150,0.55)', false);
+        forma(RR(cx - 16, 31, 32, 4, 2), '#B0242A', false);   // luz de freio do alto
+        // tampa do porta-malas (frestas) entre as lanternas
+        const yL0 = R(28.6), yL1 = R(21.8), yT = yD + 3;
+        forma((c) => c.rect(76, yT, w - 152, 1.6), '#7A8089', false);
+        for (const xx of [76, w - 78]) forma((c) => c.rect(xx, yT, 1.6, R(19.6) - yT), '#7A8089', false);
+        forma((c) => c.rect(76, R(19.6), w - 152, 1.6), '#7A8089', false);
+        // lanternas: largas, mais altas por fora, com a luz de ré branca na ponta de dentro
+        for (const sg of [-1, 1]) {
+          const P = (x, y) => [sg < 0 ? x : w - x, y];
+          forma(POL([P(6, yL0), P(74, yL0 + 2), P(74, yL1 - 6), P(56, yL1), P(7, yL1 + 3)]), LANT, false, '#5A1418');
+          forma(POL([P(11, yL0 + 4), P(68, yL0 + 5), P(68, yL0 + 11), P(11, yL0 + 11)]), '#D0333A', false);
+          forma(POL([P(56, yL0 + 15), P(72, yL0 + 15), P(72, yL1 - 7), P(56, yL1 - 3)]), '#E6E8EC', false);
+        }
+        // VW e placa na tampa
+        forma(ELI(cx, yT + 10, 8.5, 8.5), '#C9CED6', false, '#6A6E76'); forma(ELI(cx, yT + 10, 6.2, 6.2), '#2E3A5A', false);
+        forma(RR(cx - 36, yT + 21, 72, 19, 2), '#F1F2EE', false, '#555A62');
+        // para-choque: vinco, faixa escura embaixo, refletores e escapamento
+        forma((c) => c.rect(12, R(17.4), w - 24, 2), '#9DA2AA', true);
+        forma(RR(14, 218, w - 28, 18, 5), ESC, false);
+        for (const sg of [-1, 1]) forma(RR(cx + sg * 104 - 8, 206, 16, 5, 2), '#8E1F22', false);
+        forma(ELI(64, 236, 6, 4), '#55585E', false);
+      });
+      return cv;
+    }
     // ===== carro esculpido a partir das silhuetas dos desenhos (de trás, de cima e de lado) =====
     // é como cortar um bloco seguindo as 3 silhuetas; depois as quinas são arredondadas e o carro é pintado com os desenhos
     function ladoGolf(md, yC, yV, yt, arcos) {
@@ -5242,7 +5382,9 @@ function colideTrafego(TR, mc, agora) {
       const emCima = (x, z) => masc(F.top, F.top.u0 + (z - zMin) / L * (F.top.u1 - F.top.u0), F.top.v0 + (hw0 - x) / W * (F.top.v1 - F.top.v0));
       // perfil lateral pelas medidas do Golf (o desenho de lado é visto um pouco de cima e deixaria o capô alto demais)
       const cad = (pts) => { const q = pts.slice().sort((A, B) => A[0] - B[0]); return (x) => { if (x <= q[0][0]) return q[0][1]; for (let i = 1; i < q.length; i++) if (x <= q[i][0]) { const A = q[i - 1], B = q[i], t = (x - A[0]) / Math.max(1e-6, B[0] - A[0]); return A[1] + (B[1] - A[1]) * t; } return q[q.length - 1][1]; }; };
-      const yC = cad(md.corpo.filter((p) => p[1] > 9.5)), yV = cad(md.vidro), gx0 = md.vidro[0][0], gx1 = md.vidro[md.vidro.length - 1][0], yt = md.teto[2];
+      // v90: fora do Golf o perfil é alisado (curvas no lugar de quinas retas)
+      const suav = (pts, n) => { let q = pts; for (let it = 0; it < n; it++) { const r = [q[0]]; for (let i = 0; i < q.length - 1; i++) { const A = q[i], B = q[i + 1]; r.push([A[0] * 0.75 + B[0] * 0.25, A[1] * 0.75 + B[1] * 0.25], [A[0] * 0.25 + B[0] * 0.75, A[1] * 0.25 + B[1] * 0.75]); } r.push(q[q.length - 1]); q = r; } return q; };
+      const yC = cad(ehGolf ? md.corpo.filter((p) => p[1] > 9.5) : suav(md.corpo.filter((p) => p[1] > 9.5), 2)), yV = cad(ehGolf ? md.vidro : suav(md.vidro, 2)), gx0 = md.vidro[0][0], gx1 = md.vidro[md.vidro.length - 1][0], yt = md.teto[2];
       const topoLado = (z) => { const x = z / k; let y = yC(x); if (x >= gx0 && x <= gx1) y = Math.max(y, yV(x)); return y / yt * Ht; };
       const deLado = (z, y) => y <= topoLado(z);
       // ===== lataria lisa (v89): campo de distância das 3 silhuetas com quinas arredondadas =====
@@ -5252,6 +5394,12 @@ function colideTrafego(TR, mc, agora) {
       const sdTop0 = mapaDist(zMin - MG, zMax + MG, -hw0 - MG, hw0 + MG, GD, (z, x) => emCima(x, z), (M, na, nb) => {
         let ints = [];
         for (let i = 0; i < na; i++) { let j0 = -1, j1 = -1; for (let j = 0; j < nb; j++) if (M[j * na + i]) { if (j0 < 0) j0 = j; j1 = j; } ints.push(j0 >= 0 ? [j0, j1] : null); }
+        // v90: "abertura" na largura (tira saliência curta, como o retrovisor desenhado na vista de cima; o 3D ganha retrovisor de verdade)
+        { const jc = (nb - 1) / 2, ro = Math.round(3.6 / GD), lados = [ints.map((v) => (v ? jc - v[0] : 0)), ints.map((v) => (v ? v[1] - jc : 0))];
+          const ab = (a) => { const e = a.map((_, i) => { let mn = 1e9; for (let k2 = -ro; k2 <= ro; k2++) mn = Math.min(mn, a[i + k2] === undefined ? 0 : a[i + k2]); return mn; });
+            return e.map((_, i) => { let mx = 0; for (let k2 = -ro; k2 <= ro; k2++) mx = Math.max(mx, e[i + k2] === undefined ? 0 : e[i + k2]); return mx; }); };
+          const [L0, L1] = lados.map(ab);
+          ints = ints.map((v, i) => (v ? [jc - Math.min(jc - v[0], L0[i] + 0.5), jc + Math.min(v[1] - jc, L1[i] + 0.5)] : v)); }
         ints = alisarIntervalos(ints, 3);
         M.fill(0);
         for (let i = 0; i < na; i++) { const v = ints[i]; if (v) for (let j = Math.round(v[0]); j <= Math.round(v[1]); j++) M[j * na + i] = 1; } });
@@ -5336,11 +5484,25 @@ function colideTrafego(TR, mc, agora) {
         if (a !== (D[id(i, j, kk + 1)] > ISO)) quad(vid[id(i - 1, j - 1, kk)], vid[id(i, j - 1, kk)], vid[id(i, j, kk)], vid[id(i - 1, j, kk)], !a);
       }
       // lateral do Golf MK4 desenhada com as medidas do próprio carro (o desenho de lado é um recorte em 3/4 e não encaixa)
-      const ladoProc = ehGolf ? ladoGolf(md, yC, yV, yt, pocos.map((w) => ({ x: w.z / k, y: w.y / Ht * yt, rx: (w.ra + 0.3) / k, ry: (w.ra + 0.3) / Ht * yt }))) : null;
+      const arcosMd = pocos.map((w) => ({ x: w.z / k, y: w.y / Ht * yt, rx: (w.ra + 0.3) / k, ry: (w.ra + 0.3) / Ht * yt }));
+      // v90: todos com a lateral desenhada nas medidas do próprio carro (como o Golf); farol e lanterna dobram no canto
+      const luz = {};
+      if (F.tras && F.tras.lant) { const vt = (v) => yt * (1 - (v - F.tras.v0) / (F.tras.v1 - F.tras.v0)); luz.lant = [vt(F.tras.lant.b), vt(F.tras.lant.a), F.tras.lant.cor]; }
+      { const hF = topoLado(zMin + 2), yf = (fv) => (hF - fv * (hF - Ht * 0.15)) / Ht * yt; luz.farol = [yf(0.36), yf(0.11)]; }
+      const ladoProc = ehGolf ? ladoGolf(md, yC, yV, yt, arcosMd) : ladoCarro(opts.id, md, yC, yV, yt, arcosMd, luz);
       let xTeto = gx0; while (xTeto < gx1 && yV(xTeto) < yt * 0.93) xTeto += 0.5;
-      pintarComFotos(m, F, { quads: true, pocos, W, zMin, zMax, Ht, zE0, zE1, L, hFrente: topoLado(zMin + 2), ladoProc, cintura: (z) => yC(z / k) / yt * Ht, zTetoF: ehGolf ? xTeto * k : undefined });
+      pintarComFotos(m, F, { quads: true, pocos, W, zMin, zMax, Ht, zE0, zE1, L, hFrente: topoLado(zMin + 2), ladoProc, cintura: (z) => yC(z / k) / yt * Ht, zTetoF: ladoProc ? xTeto * k : undefined });
       escurecerBaixo(m, pocos, yb);
-      if (ehGolf) retrovisores(m, F, (z) => yC(z / k) / yt * Ht, (z, y) => { let x = hw0 + 2; while (x > 0 && corpo(x, y, z) > 0) x -= 0.2; return x; }, -15.5 * k);
+      if (ladoProc) retrovisores(m, F, (z) => yC(z / k) / yt * Ht, (z, y) => { let x = hw0 + 2; while (x > 0 && corpo(x, y, z) > 0) x -= 0.2; return x; }, (ehGolf ? -15.5 : LADO_SPEC[opts.id].xa) * k);
+      // escada do Uno no rack do teto (a ilustração de cima não tem; a de trás e a de lado tinham)
+      if (opts.extra === 'escada' && !opts.semEscada) {
+        const CR = [176, 180, 186], tz0 = md.teto[0] * k, tz1 = md.teto[1] * k, y0 = Ht - 0.2;
+        const lt = (z) => { let x = hw0; while (x > 0 && corpo(x, Ht - 1.6, z) > 0) x -= 0.2; return x; };
+        for (const z of [tz0 + 3, tz1 - 3]) m.caixa(0, y0, z, lt(z) * 2 + 1.5, 2.4, 2.2, [44, 45, 50], MAT.liso);
+        const ez0 = tz0 - 10, ez1 = tz1 + 12, xl = lt((tz0 + tz1) / 2) * 0.42;
+        for (const x of [-xl, xl]) m.caixa(x, y0 + 2.4, (ez0 + ez1) / 2, 2.2, 2.2, ez1 - ez0, CR, MAT.cromo);
+        for (let z = ez0 + 4; z < ez1 - 2; z += 8) m.caixa(0, y0 + 2.8, z, xl * 2, 1.4, 1.4, CR, MAT.cromo);
+      }
       // rodas com desenho (as do jogador são malhas separadas, que giram)
       const estilo = opts.estiloRoda || ESTILO_ARO[Math.max(13, Math.min(18, aro))] || 'raios5';
       const rodas = [];
