@@ -10089,7 +10089,31 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
       numero: [96, 158, 255], numeroEsc: [40, 72, 156], agulha: [255, 58, 38], lcdFundo: [30, 8, 6], lcd: [255, 72, 42],
       verm: [240, 50, 40], verde: [70, 220, 80], amar: [240, 190, 50], azul: [64, 112, 250],
       pele: [146, 100, 78], pele2: [98, 64, 48], manga: [20, 26, 36], manga2: [32, 42, 56] };
-    function paleta(noite) { const t = Math.round(Math.max(0, Math.min(1, noite)) * 4) / 4, P = { t }; for (const k in PAL_DIA) P[k] = lerpC(PAL_DIA[k], PAL_NOITE[k], t); return P; }
+    PAL_DIA.face = PAL_DIA.fundo; PAL_NOITE.face = PAL_NOITE.fundo;   // fundo dos mostradores (o do Uno é branco)
+    // ===== v95: um interior pra cada carro (antes todos usavam o do Golf) =====
+    // pal/palN: cores de dia/noite que mudam; quadro/volante/console/porta: desenho de cada peça
+    const PLAST = { madeira: [40, 41, 45], madeira2: [56, 58, 62], madeira3: [27, 28, 31] }, PLAST_N = { madeira: [18, 19, 23], madeira2: [26, 27, 32], madeira3: [12, 12, 15] };
+    const INTERIORES = {
+      sapao: { id: 'golf', quadro: 'golf', volante: 'golf', console: 'golf', porta: 'golf' },
+      // Fiat Uno Mille: painel reto e quadrado, quadro com velocímetro de FUNDO BRANCO (sem conta-giros), volante de 2 raios,
+      // saídas de ar retangulares, ventilação por alavancas, vidro de manivela, bancos de tecido cinza
+      escada: { id: 'uno', quadro: 'uno', volante: 'uno', console: 'uno', porta: 'manivela',
+        pal: { ...PLAST, banco: [98, 100, 106], banco2: [66, 68, 74], banco3: [142, 144, 152], face: [228, 228, 220], numero: [26, 26, 28], numeroEsc: [112, 112, 108], agulha: [214, 56, 28] },
+        palN: { ...PLAST_N, banco: [36, 37, 42], banco2: [22, 23, 27], banco3: [52, 54, 60], face: [16, 24, 16], numero: [110, 236, 120], numeroEsc: [48, 118, 58], agulha: [255, 96, 40] } },
+      // Renault Clio 2005: painel arredondado, quadro oval com velocímetro grande no meio e conta-giros pequeno, volante de 3 raios
+      // com o losango, saídas de ar arredondadas, plásticos grafite, bancos grafite com fio azul, luz âmbar de noite
+      bolinha: { id: 'clio', quadro: 'clio', volante: 'clio', console: 'clio', porta: 'botoes',
+        pal: { ...PLAST, banco: [60, 62, 74], banco2: [38, 40, 48], banco3: [104, 116, 162] },
+        palN: { ...PLAST_N, banco: [24, 25, 32], banco2: [15, 16, 20], banco3: [40, 46, 70], numero: [255, 168, 72], numeroEsc: [150, 92, 40], agulha: [255, 112, 40] } },
+      // Chevrolet Astra 99: quadro com 4 relógios (conta-giros e velocímetro grandes), display de hora/data no alto do console,
+      // volante de 4 raios com a gravata dourada, luz vermelha de noite, bancos cinza
+      astra: { id: 'astra', quadro: 'astra', volante: 'astra', console: 'astra', porta: 'botoes',
+        pal: { ...PLAST, banco: [88, 90, 98], banco2: [58, 60, 66], banco3: [124, 126, 136] },
+        palN: { ...PLAST_N, banco: [32, 33, 38], banco2: [20, 21, 25], banco3: [46, 48, 56], numero: [255, 92, 58], numeroEsc: [150, 50, 40], agulha: [255, 64, 40], lcd: [255, 96, 52] } },
+    };
+    let INT = INTERIORES.sapao;
+    const interiorAtual = () => INTERIORES[typeof garagem !== 'undefined' && garagem ? garagem.atual : ''] || INTERIORES.sapao;
+    function paleta(noite) { const t = Math.round(Math.max(0, Math.min(1, noite)) * 4) / 4, P = { t }; const A = Object.assign({}, PAL_DIA, INT.pal || {}), B = Object.assign({}, PAL_NOITE, INT.palN || {}); for (const k in A) P[k] = lerpC(A[k], B[k] || A[k], t); return P; }
     const css = (c) => 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')';
     const FONTE = { '0': '111101101101111', '1': '010110010010111', '2': '111001111100111', '3': '111001111001111', '4': '101101111001001', '5': '111100111001111', '6': '111100111101111', '7': '111001010010010', '8': '111101111101111', '9': '111101111001111',
       A: '010101111101101', B: '110101110101110', C: '011100100100011', D: '110101101101110', E: '111100110100111', F: '111100110100100', G: '011100101101011', H: '101101111101101', I: '111010010010111', J: '001001001101010', K: '101101110101101', L: '100100100100111', M: '101111111101101',
@@ -10129,6 +10153,7 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
     }
     const P0 = () => P;   // a pista (dentro da cabine o nome P é a paleta)
     function rret(g, x, y, w, h, rr) { rr = Math.max(0, Math.min(rr, w / 2, h / 2)); g.beginPath(); g.moveTo(x + rr, y); g.arcTo(x + w, y, x + w, y + h, rr); g.arcTo(x + w, y + h, x, y + h, rr); g.arcTo(x, y + h, x, y, rr); g.arcTo(x, y, x + w, y, rr); g.closePath(); }
+    function linhaPx2(g, x0, y0, x1, y1, cor, gross) { g.fillStyle = css(cor); const n = Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))); for (let i = 0; i <= n; i++) g.fillRect(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), gross || 1, gross || 1); }
     function poli(g, pts) { g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]); g.closePath(); }
     // ---- onde fica cada peça (o fundo e cada quadro usam os mesmos números) ----
     // O motorista olha reto pra frente: o volante fica no MEIO da tela, bem na frente dele (a rua some no centro, atrás do volante).
@@ -10149,6 +10174,21 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
       G.relogios = [{ x: cx - r * 0.34, y: qy, r: gr, max: 24, verm: 99, passo: 6, menor: 2, vel: true }, { x: cx + r * 0.34, y: qy, r: gr, max: 18, verm: 15, passo: 2, menor: 1 }];
       G.pequenos = [{ x: cx - r * 0.73, y: qy + r * 0.1, r: r * 0.12 }, { x: cx + r * 0.73, y: qy + r * 0.1, r: r * 0.12 }];
       G.lcd = { x: cx - r * 0.13, y: qy + r * 0.12, w: r * 0.26, h: Math.max(8, Math.round(r * 0.1)) };
+      G.barras = [];
+      if (INT.quadro === 'uno') {   // velocímetro grande de fundo branco + combustível e temperatura em barrinhas do lado
+        G.relogios = [{ x: cx - r * 0.2, y: qy + r * 0.02, r: r * 0.36, max: 16, verm: 99, passo: 2, menor: 1, vel: true }];
+        G.pequenos = [];
+        G.barras = [{ x: cx + r * 0.3, y: qy - r * 0.24, w: r * 0.12, h: r * 0.48, nivel: 0.7, rot: 'F' }, { x: cx + r * 0.52, y: qy - r * 0.24, w: r * 0.12, h: r * 0.48, nivel: 0.45, rot: 'C', verm: true }];
+        G.lcd = { x: cx - r * 0.33, y: qy + r * 0.2, w: r * 0.26, h: Math.max(8, Math.round(r * 0.1)) };
+      } else if (INT.quadro === 'clio') {   // velocímetro grande no meio, conta-giros menor à esquerda, visor à direita
+        G.relogios = [{ x: cx + r * 0.02, y: qy - r * 0.02, r: r * 0.34, max: 20, verm: 99, passo: 4, menor: 2, vel: true }, { x: cx - r * 0.58, y: qy + r * 0.06, r: r * 0.22, max: 14, verm: 12, passo: 2, menor: 1 }];
+        G.pequenos = [];
+        G.lcd = { x: cx + r * 0.42, y: qy - r * 0.06, w: r * 0.3, h: Math.max(10, Math.round(r * 0.16)) };
+        G.barras = [{ x: cx + r * 0.45, y: qy + r * 0.14, w: r * 0.24, h: Math.max(3, r * 0.05), nivel: 0.7, hor: true }];
+      } else if (INT.quadro === 'astra') {   // conta-giros à esquerda e velocímetro à direita, temperatura e combustível nas pontas
+        G.relogios = [{ x: cx - r * 0.33, y: qy, r: gr * 0.98, max: 14, verm: 12, passo: 2, menor: 1 }, { x: cx + r * 0.33, y: qy, r: gr * 0.98, max: 22, verm: 99, passo: 4, menor: 2, vel: true }];
+        G.lcd = { x: cx - r * 0.12, y: qy + r * 0.16, w: r * 0.24, h: Math.max(8, Math.round(r * 0.1)) };
+      }
       G.espias = { y: Math.round(qy - gr - r * 0.07), x0: cx - r * 0.2, passo: r * 0.045 };
       // saída de ar e botão do farol do lado do motorista
       G.ventE = { x: cx - r * 1.42, y: yD + r * 0.12, w: r * 0.3, h: r * 0.22 };
@@ -10167,6 +10207,7 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
       G.knobsR = { y: G.botoesR.y + G.botoesR.h + Math.max(5, hr * 0.17), r: Math.max(3.5, hr * 0.13), x0: R.x + R.w * 0.13, x1: R.x + R.w * 0.87, play: R.x + R.w * 0.5 };
       G.clima = { x: Md.x + pad, y: R.y + R.h + pad * 0.8, w: Md.w - 2 * pad, h: Math.max(12, Md.y + Md.h - pad - (R.y + R.h + pad * 0.8)) };
       G.cambio = { x: (kx0 + kx1) / 2, y: Md.y + Md.h + r * 0.46 };   // bola do câmbio em ponto morto
+      G.tid = { x: kx0 + kw * 0.16, y: yD - r * 0.12, w: kw * 0.68, h: Math.max(9, r * 0.12) };
       G.passoH = { x: kw * 0.17, y: r * 0.13 };
       // retrovisor de dentro: entre o placar (esquerda) e os botões de pausa/câmera (direita)
       const mx = deitado ? w * 0.71 : w * 0.535, mw = Math.min(w * (deitado ? 0.2 : 0.34), h * 0.42), mh = Math.round(mw * 0.27);
@@ -10182,7 +10223,9 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
     // borda de cima do painel (com a "corcova" do quadro de instrumentos)
     function bordaPainel(G, x) {
       const { cx, r, yD } = G, u = (x - cx) / (r * 1.0);
-      return yD - (Math.abs(u) < 1 ? r * 0.1 * Math.cos(u * Math.PI / 2) ** 0.7 : 0) + (x > G.kx1 ? (x - G.kx1) * 0.012 : 0);
+      if (INT.quadro === 'uno') return yD - (Math.abs(u) < 1.02 ? r * 0.09 * Math.min(1, (1.02 - Math.abs(u)) * 9) : 0);   // painel reto, capuz quadrado
+      const alt = INT.quadro === 'clio' ? 0.14 : 0.1;
+      return yD - (Math.abs(u) < 1 ? r * alt * Math.cos(u * Math.PI / 2) ** (INT.quadro === 'clio' ? 0.5 : 0.7) : 0) + (x > G.kx1 ? (x - G.kx1) * 0.012 : 0);
     }
     function madeiraTex(P) {
       // veio da madeira: faixas onduladas claras e escuras
@@ -10231,8 +10274,9 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
       g.fillStyle = css(P.medio); g.fillRect(cx - r * 0.2, cy, 1, G.kb - cy);
       // saída de ar do motorista (cantos arredondados, aletas) e o botão do farol embaixo dela
       const vent = (V, aletasVert) => {
-        rret(g, V.x - 2, V.y - 2, V.w + 4, V.h + 4, Math.min(6, V.h * 0.35)); g.fillStyle = css(P.claro); g.fill();
-        rret(g, V.x, V.y, V.w, V.h, Math.min(5, V.h * 0.3)); g.fillStyle = css(P.fundo); g.fill();
+        const rv = INT.console === 'uno' ? 1 : INT.console === 'clio' ? V.h * 0.5 : Math.min(5, V.h * 0.3);
+        rret(g, V.x - 2, V.y - 2, V.w + 4, V.h + 4, rv + 1); g.fillStyle = css(P.claro); g.fill();
+        rret(g, V.x, V.y, V.w, V.h, rv); g.fillStyle = css(P.fundo); g.fill();
         g.fillStyle = css(P.medio); if (aletasVert) for (let k2 = 3; k2 < V.w - 2; k2 += 3) g.fillRect(V.x + k2, V.y + 2, 1, V.h - 4); else for (let k2 = 2; k2 < V.h - 1; k2 += 2) g.fillRect(V.x + 2, V.y + k2, V.w - 4, 1);
         g.fillStyle = css(P.brilho); g.fillRect(V.x + V.w * 0.45, V.y + 1, 2, V.h - 2);
       };
@@ -10240,14 +10284,19 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
       { const F = G.farol; g.beginPath(); g.arc(F.x, F.y, F.r + 2, 0, Math.PI * 2); g.fillStyle = css(P.alu2); g.fill(); g.beginPath(); g.arc(F.x, F.y, F.r, 0, Math.PI * 2); g.fillStyle = css(P.escuro); g.fill();
         g.fillStyle = css(P.alu); g.fillRect(Math.round(F.x - 1), Math.round(F.y - F.r + 1), 2, Math.round(F.r)); for (let i = 0; i < 4; i++) { const a = -Math.PI * 0.9 + i * 0.5; g.fillStyle = css(i === 3 ? P.verde : P.numeroEsc); g.fillRect(Math.round(F.x + Math.cos(a) * (F.r + 4)), Math.round(F.y + Math.sin(a) * (F.r + 4)), 1, 1); } }
       // ---- capuz do quadro de instrumentos e o quadro (dois relógios grandes com aro cromado, igual ao do Golf) ----
-      pont((mg) => { mg.beginPath(); mg.moveTo(cx - r * 0.98, yD + r * 0.05); for (let k2 = 0; k2 <= 24; k2++) { const u = -1 + k2 / 12, x = cx + u * r * 0.98; mg.lineTo(x, yD - r * 0.12 * Math.cos(u * Math.PI / 2) ** 0.6 - r * 0.02); } mg.lineTo(cx + r * 0.98, yD + r * 0.05); mg.lineTo(cx + r * 0.9, cy - r * 0.15); mg.lineTo(cx - r * 0.9, cy - r * 0.15); mg.closePath(); },
+      const topoCapuz = INT.quadro === 'uno' ? (u) => yD - r * 0.1 - (Math.abs(u) > 0.92 ? (Math.abs(u) - 0.92) * -r * 0.6 : 0)
+        : INT.quadro === 'clio' ? (u) => yD - r * 0.17 * Math.cos(u * Math.PI / 2) ** 0.45 - r * 0.02
+        : (u) => yD - r * 0.12 * Math.cos(u * Math.PI / 2) ** 0.6 - r * 0.02;
+      pont((mg) => { mg.beginPath(); mg.moveTo(cx - r * 0.98, yD + r * 0.05); for (let k2 = 0; k2 <= 24; k2++) { const u = -1 + k2 / 12, x = cx + u * r * 0.98; mg.lineTo(x, topoCapuz(u)); } mg.lineTo(cx + r * 0.98, yD + r * 0.05); mg.lineTo(cx + r * 0.9, cy - r * 0.15); mg.lineTo(cx - r * 0.9, cy - r * 0.15); mg.closePath(); },
         (x, y, lim) => ((y - (yD - r * 0.14)) / (r * 0.2)) > lim ? P.escuro : P.medio);
-      g.strokeStyle = css(P.brilho); g.lineWidth = 1; g.beginPath(); for (let k2 = 0; k2 <= 24; k2++) { const u = -1 + k2 / 12, x = cx + u * r * 0.98, y = yD - r * 0.12 * Math.cos(u * Math.PI / 2) ** 0.6 - r * 0.02; (k2 ? g.lineTo : g.moveTo).call(g, x, y); } g.stroke();
-      rret(g, cx - r * 0.87, cy - r * 0.92, r * 1.74, r * 0.74, r * 0.2); g.fillStyle = css(P.fundo); g.fill();
+      g.strokeStyle = css(P.brilho); g.lineWidth = 1; g.beginPath(); for (let k2 = 0; k2 <= 24; k2++) { const u = -1 + k2 / 12, x = cx + u * r * 0.98, y = topoCapuz(u); (k2 ? g.lineTo : g.moveTo).call(g, x, y); } g.stroke();
+      if (INT.quadro === 'uno') { rret(g, cx - r * 0.66, cy - r * 0.94, r * 1.36, r * 0.74, r * 0.05); g.fillStyle = css(P.fundo); g.fill(); }
+      else if (INT.quadro === 'clio') { g.beginPath(); g.ellipse(cx - r * 0.06, cy - r * 0.57, r * 0.86, r * 0.4, 0, 0, Math.PI * 2); g.fillStyle = css(P.fundo); g.fill(); }
+      else { rret(g, cx - r * 0.87, cy - r * 0.92, r * 1.74, r * 0.74, r * (INT.quadro === 'astra' ? 0.3 : 0.2)); g.fillStyle = css(P.fundo); g.fill(); }
       for (const R of G.relogios) {
         g.beginPath(); g.arc(R.x, R.y, R.r + 2.5, 0, Math.PI * 2); g.fillStyle = css(P.alu2); g.fill();
         g.beginPath(); g.arc(R.x, R.y, R.r + 1.5, Math.PI * 1.05, Math.PI * 1.95); g.strokeStyle = css(P.alu); g.lineWidth = 1.5; g.stroke();
-        g.beginPath(); g.arc(R.x, R.y, R.r, 0, Math.PI * 2); g.fillStyle = css(P.fundo); g.fill();
+        g.beginPath(); g.arc(R.x, R.y, R.r, 0, Math.PI * 2); g.fillStyle = css(P.face); g.fill();
         for (let i = 0; i <= R.max; i++) {
           const a = Math.PI * 0.75 + Math.PI * 1.5 * i / R.max, mai = i % R.menor === 0, num = i % R.passo === 0, vm = i >= R.verm;
           const r0 = R.r * (num ? 0.7 : mai ? 0.8 : 0.86), r1 = R.r * 0.93;
@@ -10256,6 +10305,15 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
           if (num) { const t = String(R.vel ? i * 10 : i / 2), lw = t.length * 4 - 1, rl = R.r * (R.vel ? 0.5 : 0.55); textoPx(g, t, Math.round(R.x + Math.cos(a) * rl - lw / 2), Math.round(R.y + Math.sin(a) * rl - 2.5), vm ? P.verm : P.numero, 1); }
         }
         if (R.r > 22) { const t = R.vel ? 'KM/H' : 'RPM'; textoPx(g, t, Math.round(R.x - (t.length * 4 - 1) / 2), Math.round(R.y + R.r * 0.42), P.numeroEsc, 1); }
+      }
+      // barrinhas de combustível e temperatura (Uno) / visor de nível (Clio)
+      for (const B of G.barras) {
+        rret(g, B.x - 1, B.y - 1, B.w + 2, B.h + 2, 2); g.fillStyle = css(P.alu2); g.fill();
+        g.fillStyle = css(B.hor ? P.lcdFundo : P.face); g.fillRect(B.x, B.y, B.w, B.h);
+        if (B.hor) { const n = 8; for (let i = 0; i < n; i++) if (i / n < B.nivel) { g.fillStyle = css(P.lcd); g.fillRect(Math.round(B.x + 1 + i * (B.w - 2) / n), Math.round(B.y + 1), Math.max(1, Math.round((B.w - 2) / n) - 1), Math.max(1, Math.round(B.h - 2))); } continue; }
+        for (let i = 0; i <= 4; i++) { g.fillStyle = css(i === 0 && B.verm ? P.verm : P.numero); g.fillRect(Math.round(B.x + 1), Math.round(B.y + B.h * (0.1 + i * 0.2)), Math.max(2, Math.round(B.w * 0.35)), 1); }
+        const yN = B.y + B.h * (0.9 - B.nivel * 0.8); g.fillStyle = css(P.agulha); g.fillRect(Math.round(B.x + B.w * 0.2), Math.round(yN), Math.round(B.w * 0.7), 2);
+        textoPx(g, B.rot, Math.round(B.x + B.w / 2 - 1), Math.round(B.y + B.h + 3), P.numeroEsc, 1);
       }
       for (const [i, R] of G.pequenos.entries()) {
         g.beginPath(); g.arc(R.x, R.y, R.r + 1.5, 0, Math.PI * 2); g.fillStyle = css(P.alu2); g.fill(); g.beginPath(); g.arc(R.x, R.y, R.r, 0, Math.PI * 2); g.fillStyle = css(P.fundo); g.fill();
@@ -10289,6 +10347,12 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
         // ar-condicionado: 3 botões giratórios (temperatura azul→vermelho, ventilador, direção)
         const Cc = G.clima; rret(g, Cc.x, Cc.y, Cc.w, Cc.h, 3); g.fillStyle = css(P.fundo); g.fill();
         const rr2 = Math.max(3, Math.min(Cc.h * 0.36, Cc.w * 0.11));
+        if (INT.console === 'uno') {   // Uno: ventilação por 3 alavancas deslizantes (temperatura, ventilador, direção do ar)
+          [0.22, 0.5, 0.78].forEach((fy2, i) => { const yy = Cc.y + Cc.h * fy2, x0 = Cc.x + Cc.w * 0.12, x1 = Cc.x + Cc.w * 0.88;
+            g.fillStyle = css(P.escuro); g.fillRect(Math.round(x0), Math.round(yy - 1), Math.round(x1 - x0), 2);
+            if (i === 0) { g.fillStyle = css(P.azul); g.fillRect(Math.round(x0), Math.round(yy + 2), Math.round((x1 - x0) * 0.4), 1); g.fillStyle = css(P.verm); g.fillRect(Math.round(x0 + (x1 - x0) * 0.6), Math.round(yy + 2), Math.round((x1 - x0) * 0.4), 1); }
+            const xl = x0 + (x1 - x0) * [0.65, 0.35, 0.5][i]; rret(g, xl - 2, yy - 3, 5, 6, 1); g.fillStyle = css(P.alu2); g.fill(); g.fillStyle = css(P.alu); g.fillRect(Math.round(xl - 1), Math.round(yy - 3), 3, 1); });
+        } else
         [0.18, 0.5, 0.82].forEach((fx2, i) => { const xx = Cc.x + Cc.w * fx2, yy = Cc.y + Cc.h * 0.5;
           if (i === 0) { g.beginPath(); g.arc(xx, yy, rr2 + 2.5, Math.PI * 0.75, Math.PI * 1.5); g.strokeStyle = css(P.azul); g.lineWidth = 1.5; g.stroke(); g.beginPath(); g.arc(xx, yy, rr2 + 2.5, Math.PI * 1.5, Math.PI * 2.25); g.strokeStyle = css(P.verm); g.stroke(); }
           g.beginPath(); g.arc(xx, yy, rr2 + 1, 0, Math.PI * 2); g.fillStyle = css(P.alu2); g.fill(); g.beginPath(); g.arc(xx, yy, rr2, 0, Math.PI * 2); g.fillStyle = css(P.escuro); g.fill();
@@ -10300,6 +10364,13 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
         g.strokeStyle = css(P.fundo); g.lineWidth = 1; for (let i = 0; i < 7; i++) { const a = Math.PI * (0.1 + i * 0.13); g.beginPath(); g.moveTo(Cb.x + Math.cos(a) * ew * 0.25, Cb.y + r * 0.2 - eh * 0.1); g.lineTo(Cb.x + Math.cos(a) * ew * 0.92, Cb.y + r * 0.2 + Math.sin(a) * eh * 0.85); g.stroke(); }
         g.fillStyle = css(P.alu); g.fillRect(Math.round(Cb.x - ew * 0.6), Math.round(Cb.y + r * 0.2 - eh - 2), Math.round(ew * 1.2), 1);
       }
+      // Astra: display de hora/data/temperatura no alto do painel, em cima das saídas de ar do meio (o texto é desenhado a cada quadro)
+      if (INT.console === 'astra') { const T = G.tid, yB = Math.max(borda(T.x), borda(T.x + T.w)) + 2;
+        // corcova do painel onde o display fica encaixado (sobe da borda do painel)
+        poli(g, [[T.x - T.w * 0.18, yB], [T.x - 5, T.y - 5], [T.x + T.w + 5, T.y - 5], [T.x + T.w * 1.18, yB]]); g.fillStyle = css(P.escuro); g.fill();
+        g.fillStyle = css(P.brilho); g.fillRect(Math.round(T.x - 5), Math.round(T.y - 5), Math.round(T.w + 10), 1);
+        g.strokeStyle = css(P.claro); g.lineWidth = 1; g.beginPath(); g.moveTo(T.x - T.w * 0.18, yB); g.lineTo(T.x - 5, T.y - 5); g.moveTo(T.x + T.w + 5, T.y - 5); g.lineTo(T.x + T.w * 1.18, yB); g.stroke();
+        rret(g, T.x - 3, T.y - 3, T.w + 6, T.h + 6, 4); g.fillStyle = css(P.medio); g.fill(); rret(g, T.x - 2, T.y - 2, T.w + 4, T.h + 4, 3); g.fillStyle = css(P.escuro); g.fill(); g.fillStyle = css(P.lcdFundo); g.fillRect(T.x, T.y, T.w, T.h); g.fillStyle = css(P.brilho); g.fillRect(Math.round(T.x - 2), Math.round(T.y - 3), Math.round(T.w + 4), 1); }
       // ---- painel do passageiro: saída de ar no canto e a linha do porta-luvas ----
       if (deitado) {
         const vx = kx1 + (w - kx1) * 0.45, vw = Math.min(r * 0.3, (w - kx1) * 0.4);
@@ -10320,6 +10391,12 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
         const yW = ySill + (h - ySill) * 0.38, hW = Math.max(6, (h - ySill) * 0.1), xW = xF(yW + hW) - 3;
         pont((mg) => { mg.beginPath(); mg.moveTo(-M - 2, yW); mg.lineTo(xF(yW) - 3, yW); mg.lineTo(xW, yW + hW); mg.lineTo(-M - 2, yW + hW); mg.closePath(); }, madeiraTex(P));
         g.fillStyle = css(P.madeira2); g.fillRect(-M, Math.round(yW), xF(yW) - 3 + M, 1);
+        if (INT.porta === 'manivela') {   // manivela do vidro (Uno): base redonda, braço e o pegador
+          const mx2 = xW - w * 0.09, my2 = yW + hW * 1.9, rb = Math.max(4, hW * 0.6);
+          if (mx2 > -M) { g.beginPath(); g.arc(mx2, my2, rb + 1, 0, Math.PI * 2); g.fillStyle = css(P.fundo); g.fill(); g.beginPath(); g.arc(mx2, my2, rb, 0, Math.PI * 2); g.fillStyle = css(P.medio); g.fill();
+            linhaPx2(g, mx2, my2, mx2 - rb * 2.6, my2 - rb * 1.2, P.claro, Math.max(2, Math.round(rb * 0.45)));
+            g.beginPath(); g.arc(mx2 - rb * 2.6, my2 - rb * 1.2, Math.max(2, rb * 0.55), 0, Math.PI * 2); g.fillStyle = css(P.escuro); g.fill(); g.fillStyle = css(P.brilho); g.fillRect(Math.round(mx2 - rb * 2.8), Math.round(my2 - rb * 1.5), 1, 1); }
+        } else
         for (let i = 0; i < 2; i++) { const bx = xW - w * (0.05 + i * 0.035); if (bx > -M) { rret(g, bx, yW + hW * 0.25, w * 0.022, hW * 0.5, 1); g.fillStyle = css(P.fundo); g.fill(); g.fillStyle = css(P.alu2); g.fillRect(Math.round(bx + 1), Math.round(yW + hW * 0.25 + 1), Math.round(w * 0.022 - 2), 1); } }
         const yAF = ySill + (h - ySill) * 0.62; g.fillStyle = css(P.fundo); for (let yy = 0; yy < 5; yy++) for (let xx = 0; xx < 7; xx++) { const px2 = xF(yAF) - w * 0.1 + xx * 3 + (yy % 2) * 1.5; if (px2 < xF(yAF + yy * 3) - 4) g.fillRect(Math.round(px2), Math.round(yAF + yy * 3), 1, 1); }
         g.fillStyle = css(P.claro); g.beginPath(); g.moveTo(xF(ySill), ySill); g.lineTo(xF(yFim), yFim); g.lineTo(xF(yFim) + 1, yFim); g.lineTo(xF(ySill) + 1, ySill); g.fill(); }
@@ -10334,9 +10411,48 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
         g.fillStyle = css(P.brilho); g.fillRect(E.x, E.y - 4, E.w, 1); g.fillStyle = css(P.fundo); g.fillRect(E.x, E.y + E.h + 3, E.w, 1); }
       return achatar(c, P);
     }
+    // ===== v95: volantes do Uno, do Clio e do Astra =====
+    function volanteOutro(r, P, tipo) {
+      const fino = tipo === 'uno', R0 = r * 0.92, esp = Math.max(fino ? 5 : 6, r * (fino ? 0.12 : 0.145)), S = Math.ceil((R0 + esp) * 2 + 8), c = document.createElement('canvas'); c.width = c.height = S;
+      const g = c.getContext('2d'), o = S / 2;
+      // raio: faixa que sai do miolo (ângulo a) até o aro, larga perto do miolo e mais fina no aro
+      const raio = (a, l0, l1, d0) => { const ca = Math.cos(a), sa = Math.sin(a), nx = -sa, ny = ca, xa = o + ca * d0, ya = o + sa * d0, xb = o + ca * R0, yb = o + sa * R0;
+        const cam = () => { g.beginPath(); g.moveTo(xa + nx * l0, ya + ny * l0); g.lineTo(xb + nx * l1, yb + ny * l1); g.lineTo(xb - nx * l1, yb - ny * l1); g.lineTo(xa - nx * l0, ya - ny * l0); g.closePath(); };
+        cam(); g.strokeStyle = css(P.fundo); g.lineWidth = 2.5; g.stroke(); g.fillStyle = css(P.escuro); g.fill();
+        // filete de luz na borda de cima do raio e sombra embaixo (dá volume)
+        const sgn = ny < 0 ? 1 : -1;
+        g.strokeStyle = css(P.claro); g.lineWidth = Math.max(1, r * 0.02); g.beginPath(); g.moveTo(xa + nx * l0 * 0.75 * sgn, ya + ny * l0 * 0.75 * sgn); g.lineTo(xb + nx * l1 * 0.7 * sgn, yb + ny * l1 * 0.7 * sgn); g.stroke();
+        g.strokeStyle = css(P.medio); g.lineWidth = Math.max(1, r * 0.03); g.beginPath(); g.moveTo(xa, ya); g.lineTo(xb, yb); g.stroke(); };
+      if (tipo === 'uno') { raio(Math.PI * 0.03, r * 0.14, r * 0.1, r * 0.3); raio(Math.PI * 0.97, r * 0.14, r * 0.1, r * 0.3); }
+      else if (tipo === 'clio') { raio(Math.PI * 0.06, r * 0.13, r * 0.09, r * 0.28); raio(Math.PI * 0.94, r * 0.13, r * 0.09, r * 0.28); raio(Math.PI * 0.5, r * 0.12, r * 0.13, r * 0.25); }
+      else { raio(Math.PI * 0.04, r * 0.11, r * 0.08, r * 0.27); raio(Math.PI * 0.96, r * 0.11, r * 0.08, r * 0.27); raio(Math.PI * 0.36, r * 0.09, r * 0.07, r * 0.27); raio(Math.PI * 0.64, r * 0.09, r * 0.07, r * 0.27); }
+      // miolo (buzina): Uno largo e retangular; Clio arredondado mais largo em cima; Astra quadrado de cantos redondos
+      const mio = (k) => { if (tipo === 'uno') rret(g, o - r * 0.42 * k, o - r * 0.2 * k, r * 0.84 * k, r * 0.4 * k, r * 0.12 * k);
+        else if (tipo === 'clio') { g.beginPath(); g.moveTo(o - r * 0.36 * k, o - r * 0.2 * k); g.quadraticCurveTo(o, o - r * 0.3 * k, o + r * 0.36 * k, o - r * 0.2 * k); g.quadraticCurveTo(o + r * 0.34 * k, o + r * 0.22 * k, o, o + r * 0.3 * k); g.quadraticCurveTo(o - r * 0.34 * k, o + r * 0.22 * k, o - r * 0.36 * k, o - r * 0.2 * k); g.closePath(); }
+        else rret(g, o - r * 0.32 * k, o - r * 0.25 * k, r * 0.64 * k, r * 0.52 * k, r * 0.17 * k); };
+      mio(1.07); g.fillStyle = css(P.fundo); g.fill(); mio(1); g.fillStyle = css(P.escuro); g.fill(); mio(0.84); g.strokeStyle = css(P.medio); g.lineWidth = 1; g.stroke();
+      g.save(); mio(0.98); g.clip(); g.fillStyle = css(P.medio); g.beginPath(); g.ellipse(o - r * 0.05, o - r * 0.18, r * 0.28, r * 0.06, -0.06, 0, Math.PI * 2); g.fill(); g.restore();
+      // emblema
+      if (tipo === 'uno') { const ew = Math.max(8, r * 0.22), eh = Math.max(4, r * 0.09); rret(g, o - ew / 2 - 1, o - eh / 2 - 1, ew + 2, eh + 2, 2); g.fillStyle = css(P.alu); g.fill(); rret(g, o - ew / 2, o - eh / 2, ew, eh, 2); g.fillStyle = css(lerpC(P.fundo, P.azul, 0.75)); g.fill();
+        g.fillStyle = css(P.reflexo); for (let i = 0; i < 4; i++) g.fillRect(Math.round(o - ew / 2 + 2 + i * (ew - 4) / 4), Math.round(o - 1), Math.max(1, Math.round((ew - 4) / 4) - 1), 2); }
+      else if (tipo === 'clio') { const d = Math.max(5, r * 0.13); g.beginPath(); g.moveTo(o, o - d); g.lineTo(o + d * 0.62, o); g.lineTo(o, o + d); g.lineTo(o - d * 0.62, o); g.closePath(); g.fillStyle = css(P.alu); g.fill(); g.strokeStyle = css(P.alu2); g.lineWidth = 1; g.stroke();
+        g.beginPath(); g.moveTo(o, o - d * 0.45); g.lineTo(o + d * 0.28, o); g.lineTo(o, o + d * 0.45); g.lineTo(o - d * 0.28, o); g.closePath(); g.fillStyle = css(P.escuro); g.fill(); }
+      else { const bw = Math.max(9, r * 0.26), bh = Math.max(4, r * 0.08), ouro = lerpC(P.amar, P.reflexo, 0.25), ouro2 = lerpC(P.amar, P.fundo, 0.3);   // gravata dourada da Chevrolet
+        const gr2 = (k) => { g.beginPath(); g.moveTo(o - bw / 2 * k, o - bh / 2 * k); g.lineTo(o - bw * 0.16 * k, o - bh / 2 * k); g.lineTo(o - bw * 0.16 * k, o - bh * k); g.lineTo(o + bw * 0.16 * k, o - bh * k); g.lineTo(o + bw * 0.16 * k, o - bh / 2 * k); g.lineTo(o + bw / 2 * k, o - bh / 2 * k); g.lineTo(o + bw * 0.42 * k, o + bh / 2 * k); g.lineTo(o + bw * 0.16 * k, o + bh / 2 * k); g.lineTo(o + bw * 0.16 * k, o + bh * k); g.lineTo(o - bw * 0.16 * k, o + bh * k); g.lineTo(o - bw * 0.16 * k, o + bh / 2 * k); g.lineTo(o - bw * 0.42 * k, o + bh / 2 * k); g.closePath(); };
+        gr2(1.18); g.fillStyle = css(P.alu); g.fill(); gr2(1); g.fillStyle = css(ouro2); g.fill(); gr2(0.8); g.fillStyle = css(ouro); g.fill(); }
+      // aro
+      g.beginPath(); g.arc(o, o, R0, 0, Math.PI * 2); g.strokeStyle = css(P.fundo); g.lineWidth = esp + 3; g.stroke();
+      g.beginPath(); g.arc(o, o, R0, 0, Math.PI * 2); g.strokeStyle = css(P.escuro); g.lineWidth = esp; g.stroke();
+      g.beginPath(); g.arc(o, o, R0 + esp * 0.18, 0, Math.PI * 2); g.strokeStyle = css(P.medio); g.lineWidth = esp * 0.3; g.stroke();
+      g.beginPath(); g.arc(o, o, R0 + esp * 0.2, Math.PI * 1.1, Math.PI * 1.9); g.strokeStyle = css(P.claro); g.lineWidth = Math.max(1.5, esp * 0.2); g.stroke();
+      if (tipo === 'astra') for (const a of [Math.PI * 1.12, Math.PI * 1.88]) { g.beginPath(); g.arc(o, o, R0, a - 0.12, a + 0.12); g.strokeStyle = css(P.medio); g.lineWidth = esp * 0.9; g.stroke(); }   // apoios de polegar
+      if (tipo === 'uno') { g.fillStyle = css(P.fundo); for (let a = 0; a < 48; a++) { const aa = a / 48 * Math.PI * 2; g.fillRect(Math.round(o + Math.cos(aa) * (R0 + esp * 0.42)), Math.round(o + Math.sin(aa) * (R0 + esp * 0.42)), 1, 1); } }   // gomos do aro de plástico
+      return achatar(c, P);
+    }
     // volante do Golf MK4 (igual à foto): aro redondo e grosso de couro (sombreado como um tubo), miolo grande e arredondado
     // do airbag com o emblema VW, raios de lado largos que descem curvando até o aro, e os dois filetes prateados embaixo
     function spriteVolante(r, P) {
+      if (INT.volante !== 'golf') return volanteOutro(r, P, INT.volante);
       const R0 = r * 0.92, esp = Math.max(7, r * 0.155), S = Math.ceil((R0 + esp) * 2 + 8), c = document.createElement('canvas'); c.width = c.height = S;
       const g = c.getContext('2d'), o = S / 2;
       // raios de lado (como na foto): grossos, saem do miolo e vão abrindo em curva pra baixo até o aro
@@ -10493,7 +10609,8 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
       if (!mostrar) { botaoRadio(false); botaoBuzina(false); P3.volanteCab = null; return; }
       const rr = tela.getBoundingClientRect(), w = Math.max(60, Math.round(rr.width / CAB_DIV)), h = Math.max(100, Math.round(rr.height / CAB_DIV));
       if (cabEl.width !== w || cabEl.height !== h) { cabEl.width = w; cabEl.height = h; cab.cache.clear(); cab.volante = null; }
-      const P = paleta(noite), chave = w + 'x' + h + '|' + P.t;
+      INT = interiorAtual();
+      const P = paleta(noite), chave = w + 'x' + h + '|' + P.t + '|' + INT.id;
       let fundo = cab.cache.get(chave); if (!fundo) { fundo = fundoCabine(w, h, P); cab.cache.set(chave, fundo); }
       const G = layoutCab(w, h), { cx, r, cy } = G;
       const agora = performance.now(), dtR = ultT ? Math.min(0.1, (agora - ultT) / 1000) : 0; ultT = agora;
@@ -10574,15 +10691,15 @@ precision mediump float; out vec4 o; void main() { o = vec4(1.0); }`;
       // ---- quadro: ponteiros, mostrador digital, luzes de aviso ----
       const CM = P3.cambioManual && P3.cambioManual.ativo ? P3.cambioManual : null, morto = !!(CM && CM.morto);
       const kmh = Math.abs(car.v || 0) * 0.2, rpm = morto ? 0 : typeof cambio !== 'undefined' && (estado === 'jogando' || estado === 'contagem') ? cambio.rpm : 900;
-      const [RV, RG] = G.relogios;
-      for (const [R, f] of [[RV, kmh / 240], [RG, rpm / 9000]]) { const a = Math.PI * 0.75 + Math.PI * 1.5 * Math.max(0, Math.min(1.02, f)); linhaPx(R.x, R.y, R.x + Math.cos(a) * R.r * 0.86, R.y + Math.sin(a) * R.r * 0.86, P.agulha, 2); g.fillStyle = css(P.medio); g.fillRect(Math.round(R.x) - 2, Math.round(R.y) - 2, 4, 4); }
-      for (const [R, f] of [[G.pequenos[0], 0.72], [G.pequenos[1], morto ? 0.1 : 0.48]]) { const a = Math.PI * 1.1 + Math.PI * 0.8 * f; linhaPx(R.x, R.y, R.x + Math.cos(a) * R.r * 0.8, R.y + Math.sin(a) * R.r * 0.8, P.agulha, 1); }
+      for (const R of G.relogios) { const f = R.vel ? kmh / (R.max * 10) : rpm / (R.max * 500); const a = Math.PI * 0.75 + Math.PI * 1.5 * Math.max(0, Math.min(1.02, f)); linhaPx(R.x, R.y, R.x + Math.cos(a) * R.r * 0.86, R.y + Math.sin(a) * R.r * 0.86, P.agulha, 2); g.fillStyle = css(P.medio); g.fillRect(Math.round(R.x) - 2, Math.round(R.y) - 2, 4, 4); }
+      for (const [R, f] of G.pequenos.map((q, i) => [q, i ? (morto ? 0.1 : 0.48) : 0.72])) { const a = Math.PI * 1.1 + Math.PI * 0.8 * f; linhaPx(R.x, R.y, R.x + Math.cos(a) * R.r * 0.8, R.y + Math.sin(a) * R.r * 0.8, P.agulha, 1); }
       { const E = G.espias, cores = morto ? [P.verm, P.verm, P.amar, null, P.verm] : [null, null, null, noite > 0.3 ? P.azul : null, null];
         cores.forEach((c2, i) => { g.fillStyle = css(c2 || P.escuro); g.fillRect(Math.round(E.x0 + i * E.passo * 2), E.y, Math.max(2, Math.round(E.passo * 1.3)), 2); }); }
       { const L = G.lcd, mar = CM ? CM.rotulo() : (car.v || 0) < -1 ? 'R' : typeof cambio !== 'undefined' ? String(cambio.marcha) : '1', ty = Math.round(L.y + (L.h - 5) / 2);
         if (morto) textoPx(g, 'OFF', L.x + 2, ty, P.lcd, 1);
         else { textoPx(g, String(Math.round(kmh)), L.x + 2, ty, P.lcd, 1); textoPx(g, mar, L.x + L.w - 5, ty, P.amar[0] > 100 ? P.amar : P.lcd, 1); } }
       if (noite > 0.3) { const V = G.vents, hx = V.x + V.w / 2, hy = V.y + V.h / 2; g.fillStyle = css(P.verm); g.fillRect(Math.round(hx - 1), Math.round(hy), 2, 2); }
+      if (INT.console === 'astra') { const T = G.tid, d = new Date(), t2 = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + '  24C', ty = Math.round(T.y + (T.h - 5) / 2); g.save(); g.beginPath(); g.rect(T.x, T.y, T.w, T.h); g.clip(); textoPx(g, t2, T.x + Math.max(2, (T.w - t2.length * 4) / 2), ty, P.lcd, 1); g.restore(); }
       // ---- rádio ----
       { const est = P3.radio && P3.radio.estado ? P3.radio.estado() : { tocando: false }, L = G.lcdR, ty = L.y + Math.round((L.h - 5) / 2);
         g.save(); g.beginPath(); g.rect(L.x + 1, L.y, L.w - 2, L.h); g.clip();
